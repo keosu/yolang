@@ -23,9 +23,9 @@ xmake
 ```
 
 This will generate three executables in the `bin/` directory:
-- `yolang`: The main compiler that generates LLVM IR
+- `yolang`: The compiler that generates LLVM IR
+- `yolangc`: The compiler that generates executable binaries
 - `yointerp`: A bytecode interpreter
-- `yofullinterp`: A full interpreter (same as yointerp)
 
 ## Usage
 
@@ -35,13 +35,21 @@ This will generate three executables in the `bin/` directory:
 ./bin/yointerp script.yo
 ```
 
-### Compilation Mode
+### LLVM IR Generation
 
 ```
 ./bin/yolang script.yo
 ```
 
 This will output LLVM IR to stdout.
+
+### Binary Compilation
+
+```
+./bin/yolangc script.yo [output_executable]
+```
+
+This will compile the script to a native executable binary.
 
 ## Language Example
 
@@ -87,6 +95,7 @@ print("Hello,", name);
 - `src/`: Source files
   - `frontend/`: Lexer and parser
   - `vm/`: Virtual machine for bytecode execution
+  - `backend/`: Code generation (bytecode and LLVM)
   - `std/`: Standard library
 - `tests/`: Test files
 - `xmake.lua`: Build configuration
@@ -98,9 +107,10 @@ The project currently includes:
 1. ✅ Lexer with support for identifiers, numbers, strings, operators, and keywords
 2. ✅ Parser with support for expressions, statements, control flow, and data structures
 3. ✅ AST representation for all language constructs
-4. ⏳ Partial bytecode generation and VM execution
-5. ⏳ Basic standard library with print/input functions
-6. ⏳ LLVM integration for native compilation
+4. ✅ Bytecode generation and VM execution
+5. ✅ Basic standard library with print/input functions
+6. ✅ LLVM IR generation
+7. ✅ Native binary compilation
 
 ## Test Files
 
@@ -112,6 +122,7 @@ All test files are located in the `tests/` directory:
 - `data_structure_test.yo`: Arrays and dictionaries
 - `control_flow_test.yo`: If/else statements
 - `print_test.yo`: Print statements
+- `exec_test.yo`: Executable compilation test
 - `test.yo`: Original simple test
 - `test2.yo`: Complex test with all features
 
@@ -119,12 +130,13 @@ All test files are located in the `tests/` directory:
 
 - C++17 compatible compiler
 - xmake build system
-- LLVM development libraries (for full compilation support)
+- LLVM development libraries (for compilation support)
+- Clang compiler (for final compilation step)
 
 ## Future Work
 
-1. Complete bytecode generation and execution
-2. Full LLVM IR generation and optimization
-3. More comprehensive standard library
-4. Error handling and reporting
-5. Performance optimizations
+1. Complete LLVM IR generation for all language constructs
+2. More comprehensive standard library
+3. Error handling and reporting
+4. Performance optimizations
+5. Additional language features

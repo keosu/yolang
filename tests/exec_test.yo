@@ -1,0 +1,22 @@
+let x = 10;
+let y = 20;
+let sum = x + y;
+
+print("The sum of", x, "and", y, "is", sum);
+
+if (sum > 15) {
+    print("The sum is greater than 15");
+} else {
+    print("The sum is 15 or less");
+}
+
+let counter = 0;
+while (counter < 3) {
+    print("Counter:", counter);
+    counter = counter + 1;
+}
+
+let arr = [1, 2, 3];
+print("Array length:", len(arr));
+
+print("Program completed successfully!");
