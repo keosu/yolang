@@ -1,6 +1,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "vm.h"
+#include "code.h"
 #include "object.h"
 #include <iostream>
 #include <fstream>
@@ -25,18 +26,8 @@ int main(int argc, char* argv[]) {
     
     std::cout << "Parsing file: " << argv[1] << std::endl;
     
-    // Lexical analysis
-    Lexer lexer(input);
-    Token token;
-    
-    std::cout << "Tokens:" << std::endl;
-    do {
-        token = lexer.nextToken();
-        std::cout << "  " << tokenToString(token.type) << " " << token.literal << std::endl;
-    } while (token.type != Token::END_OF_FILE);
-    
     // Parse
-    std::cout << "\nParsing program..." << std::endl;
+    std::cout << "Parsing program..." << std::endl;
     Lexer parserLexer(input);
     Parser parser(parserLexer);
     
@@ -53,7 +44,45 @@ int main(int argc, char* argv[]) {
     std::cout << "\nParsed program:" << std::endl;
     std::cout << program->toString() << std::endl;
     
-    std::cout << "\nParsing successful!" << std::endl;
+    // Compile to bytecode
+    std::cout << "\nCompiling to bytecode..." << std::endl;
+    Compiler compiler;
+    compiler.compile(*program);
+    
+    auto bytecode = compiler.getInstructions();
+    auto constants = compiler.getConstants();
+    
+    std::cout << "Generated " << bytecode.size() << " bytecode instructions" << std::endl;
+    std::cout << "Generated " << constants.size() << " constants" << std::endl;
+    
+    // Print bytecode
+    std::cout << "\nBytecode:" << std::endl;
+    for (size_t i = 0; i < bytecode.size();) {
+        if (i >= bytecode.size()) break;
+        
+        Opcode op = static_cast<Opcode>(bytecode[i]);
+        std::cout << i << " " << opcodeToString(op);
+        
+        uint8_t argCount = opcodeArgCount(op);
+        if (argCount == 2 && i + 2 < bytecode.size()) {
+            uint16_t arg = (static_cast<uint16_t>(bytecode[i+1]) << 8) | bytecode[i+2];
+            std::cout << " " << arg;
+            i += 3;
+        } else {
+            i += 1;
+        }
+        std::cout << std::endl;
+    }
+    
+    // Execute with VM
+    std::cout << "\nExecuting bytecode:" << std::endl;
+    VM vm(bytecode, constants);
+    auto result = vm.run();
+    if (result) {
+        std::cout << "Result: " << result->inspect() << std::endl;
+    }
+    
+    std::cout << "\nExecution completed!" << std::endl;
     
     return 0;
 }

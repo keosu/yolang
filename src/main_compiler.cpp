@@ -1,12 +1,13 @@
 #include "lexer.h"
 #include "parser.h"
+#include "llvm_codegen.h"
 #include <iostream>
 #include <fstream>
 #include <sstream>
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        std::cerr << "Usage: " << argv[0] << " <filename> [output]" << std::endl;
+        std::cerr << "Usage: " << argv[0] << " <filename>" << std::endl;
         return 1;
     }
     
@@ -21,27 +22,25 @@ int main(int argc, char* argv[]) {
     buffer << file.rdbuf();
     std::string input = buffer.str();
     
-    // Lexical analysis
+    // Parse
     Lexer lexer(input);
-    Token token;
+    Parser parser(lexer);
+    auto program = parser.parseProgram();
     
-    std::cout << "Compiling " << argv[1] << " to LLVM IR..." << std::endl;
+    if (!program) {
+        std::cerr << "Error: Failed to parse program" << std::endl;
+        return 1;
+    }
     
-    // In a real implementation, we would:
-    // 1. Parse the source code into an AST
-    // 2. Generate LLVM IR from the AST
-    // 3. Optimize the LLVM IR
-    // 4. Emit object code or executable
+    // Generate LLVM IR
+    LLVMCodeGenerator codegen("yolang_module");
+    if (!codegen.generate(*program)) {
+        std::cerr << "Error: Failed to generate LLVM IR" << std::endl;
+        return 1;
+    }
     
-    std::cout << "; ModuleID = '" << argv[1] << "'" << std::endl;
-    std::cout << "source_filename = \"" << argv[1] << "\"" << std::endl;
-    std::cout << std::endl;
-    std::cout << "define i32 @main() {" << std::endl;
-    std::cout << "entry:" << std::endl;
-    std::cout << "  ret i32 0" << std::endl;
-    std::cout << "}" << std::endl;
-    
-    std::cout << "LLVM IR generation complete." << std::endl;
+    // Print the generated LLVM IR
+    codegen.printIR();
     
     return 0;
 }

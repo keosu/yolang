@@ -1,0 +1,44 @@
+// Test all language features
+let x = 10;
+let y = 20;
+
+// Arithmetic operations
+let sum = x + y;
+let diff = x - y;
+let product = x * y;
+let quotient = y / x;
+
+// Boolean operations
+let is_equal = x == y;
+let is_not_equal = x != y;
+let is_greater = x > y;
+let is_less = x < y;
+
+// Boolean literals
+let true_val = true;
+let false_val = false;
+
+// String literals
+let str = "Hello, yolang!";
+
+// Array literals
+let arr = [1, 2, 3, 4, 5];
+
+// Hash literals
+let dict = {"key1": "value1", "key2": "value2"};
+
+// If expressions
+let max_val = if (x > y) { x } else { y };
+
+// Function definition
+let add = fn(a, b) {
+    return a + b;
+};
+
+// Function call
+let result = add(x, y);
+
+// Print some values
+print("Sum:", sum);
+print("Array:", arr);
+print("Dict:", dict);

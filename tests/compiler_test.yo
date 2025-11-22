@@ -1,0 +1,44 @@
+// Test all language features for compilation
+let x = 10;
+let y = 20;
+
+// Arithmetic operations
+let sum = x + y;
+let diff = x - y;
+let product = x * y;
+let quotient = y / x;
+
+// Boolean operations
+let is_equal = x == y;
+let is_not_equal = x != y;
+
+// Control flow
+if (x < y) {
+    print("x is less than y");
+} else {
+    print("x is greater than or equal to y");
+}
+
+// Function definition
+let add = fn(a, b) {
+    return a + b;
+};
+
+// Function call
+let result = add(x, y);
+print("Result:", result);
+
+// Arrays and dictionaries
+let arr = [1, 2, 3, 4, 5];
+let dict = {"key": "value"};
+
+// Loops
+let i = 0;
+while (i < 3) {
+    print("While loop iteration:", i);
+    i = i + 1;
+}
+
+for (let j = 0; j < 3; j = j + 1) {
+    print("For loop iteration:", j);
+}
