@@ -57,32 +57,7 @@ int main(int argc, char* argv[]) {
     }
     
 #ifdef HAS_LLVM
-    // For now, we'll just save the LLVM IR to a file
-    // In a full implementation, we would compile to machine code
-    
-    // Create a simple module for demonstration
-    llvm::LLVMContext context;
-    std::unique_ptr<llvm::Module> module = std::make_unique<llvm::Module>("yolang_executable", context);
-    
-    // Create main function
-    llvm::FunctionType* mainFuncType = llvm::FunctionType::get(
-        llvm::Type::getInt32Ty(context), 
-        false);
-    
-    llvm::Function* mainFunc = llvm::Function::Create(
-        mainFuncType, 
-        llvm::Function::ExternalLinkage, 
-        "main", 
-        module.get());
-    
-    // Create entry block
-    llvm::BasicBlock* entryBlock = llvm::BasicBlock::Create(context, "entry", mainFunc);
-    llvm::IRBuilder<> builder(entryBlock);
-    
-    // Simple return 0 for now
-    builder.CreateRet(llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0));
-    
-    // Save LLVM IR to file
+    // Save the generated LLVM IR to a file
     std::error_code ec;
     llvm::raw_fd_ostream irFile(llvm_ir_file, ec, llvm::sys::fs::OF_None);
     
@@ -91,7 +66,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     
-    module->print(irFile, nullptr);
+    codegen.getModule()->print(irFile, nullptr);
     irFile.close();
     
     // Use system clang to compile the LLVM IR to an executable
@@ -108,10 +83,9 @@ int main(int argc, char* argv[]) {
     
     std::cout << "Successfully compiled " << input_file << " to " << output_file << std::endl;
     
+    return 0;
 #else
-    std::cout << "LLVM support not available. Cannot compile to executable." << std::endl;
+    std::cerr << "Error: LLVM support not enabled" << std::endl;
     return 1;
 #endif
-    
-    return 0;
 }

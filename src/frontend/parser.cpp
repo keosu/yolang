@@ -291,7 +291,7 @@ std::unique_ptr<Expression> Parser::parseCallExpression(std::unique_ptr<Expressi
         }
     }
     
-    if (currentToken.type != Token::RPAREN) {
+    if (!expectPeek(Token::RPAREN)) {
         return nullptr;
     }
     

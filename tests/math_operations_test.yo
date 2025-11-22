@@ -1,0 +1,20 @@
+// Test mathematical operations
+print("Testing mathematical operations");
+
+let a = 15;
+let b = 4;
+
+print("a =", a);
+print("b =", b);
+
+let addition = a + b;
+let subtraction = a - b;
+let multiplication = a * b;
+let division = a / b;
+
+print("Addition (a + b):", addition);
+print("Subtraction (a - b):", subtraction);
+print("Multiplication (a * b):", multiplication);
+print("Division (a / b):", division);
+
+print("Math operations test completed");

@@ -1,0 +1,16 @@
+// Basic test to demonstrate core language features
+print("Hello, Yolang!");
+
+let x = 10;
+let y = 20;
+let sum = x + y;
+
+print("The sum of", x, "and", y, "is", sum);
+
+if (sum > 15) {
+    print("Sum is greater than 15");
+} else {
+    print("Sum is not greater than 15");
+}
+
+print("Program completed");

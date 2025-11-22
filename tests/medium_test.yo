@@ -1,9 +1,0 @@
-let x = 10;
-let y = 20;
-
-let add = fn(a, b) {
-    return a + b;
-};
-
-let result = add(x, y);
-print("Result:", result);

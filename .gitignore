@@ -5,3 +5,25 @@ bin
 .idea
 .vs
 .vscode 
+
+# Generated executables and object files
+*.o
+*.out
+*.exe
+*.ll
+*.bc
+
+# Test output files
+test_*
+test-*
+*_test
+*_test.exe
+*_test.out
+
+# Debug files
+*.dSYM
+*.stackdump
+
+# Editor files
+*~
+.*.swp

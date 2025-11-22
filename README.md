@@ -1,55 +1,49 @@
 # Yolang Programming Language
 
-Yolang ("yo" for short) is a programming language designed to be similar to Python but compiled. It supports both interpretation through a virtual machine and compilation to native binaries.
-
-## Features
-
-- Python-like syntax
-- Both interpreted and compiled execution modes
-- Lexer, parser, and AST generation
-- Bytecode generation for interpretation
-- LLVM IR generation for native compilation
-- Basic standard library
-- Control flow statements (if/else, while, for)
-- Data structures (arrays, dictionaries)
-- Console input/output
+Yolang ("yo" for short) is a simple programming language implemented in C++ with support for:
+- Variable declarations and assignments
+- Arithmetic expressions
+- Control flow (if/else, while, for)
+- Functions and closures
+- Arrays and dictionaries
+- Built-in print and input functions
 
 ## Building
 
-This project uses xmake as the build system. To build:
+To build Yolang, you need:
+- C++ compiler with C++17 support
+- LLVM development libraries (optional, for LLVM backend)
+- xmake build system
 
-```
+```bash
+# Build all targets
 xmake
+
+# Build interpreter only
+xmake -t=yointerp
+
+# Build compiler only
+xmake -t=yolang
+
+# Build compiler with executable generation
+xmake -t=yolangc
+
+## Running
+
+Yolang can be run in two modes:
+
+### Interpreter mode
+```bash
+./bin/yointerp <source_file>
 ```
 
-This will generate three executables in the `bin/` directory:
-- `yolang`: The compiler that generates LLVM IR
-- `yolangc`: The compiler that generates executable binaries
-- `yointerp`: A bytecode interpreter
+### Compiler mode
+```bash
+# Compile to LLVM IR
+./bin/yolang <source_file>
 
-## Usage
-
-### Interpretation Mode
-
-```
-./bin/yointerp script.yo
-```
-
-### LLVM IR Generation
-
-```
-./bin/yolang script.yo
-```
-
-This will output LLVM IR to stdout.
-
-### Binary Compilation
-
-```
-./bin/yolangc script.yo [output_executable]
-```
-
-This will compile the script to a native executable binary.
+# Compile to executable
+./bin/yolangc <source_file> [output_file]
 
 ## Language Example
 
@@ -100,31 +94,94 @@ print("Hello,", name);
 - `tests/`: Test files
 - `xmake.lua`: Build configuration
 
-## Implementation Status
+## Implementation Details
 
-The project currently includes:
+Yolang includes:
+- Lexer for tokenizing source code
+- Parser for building AST
+- Interpreter for executing AST directly
+- Compiler for generating LLVM IR
+- Executable generator that compiles to native binaries
 
-1. ✅ Lexer with support for identifiers, numbers, strings, operators, and keywords
-2. ✅ Parser with support for expressions, statements, control flow, and data structures
-3. ✅ AST representation for all language constructs
-4. ✅ Bytecode generation and VM execution
-5. ✅ Basic standard library with print/input functions
-6. ✅ LLVM IR generation
-7. ✅ Native binary compilation
+## Current LLVM Implementation
+
+The LLVM code generation is currently a basic framework that:
+- Can parse all language constructs into AST
+- Has stubbed implementations for all major language features
+- Can generate minimal LLVM IR that compiles to executable binaries
+- Has partial support for built-in functions like `print`
+
+However, it does not yet:
+- Generate complete LLVM IR for all language features
+- Properly handle variables and scoping
+- Generate optimized code
+- Fully implement all built-in functions
 
 ## Test Files
 
-All test files are located in the `tests/` directory:
+The `tests/` directory contains several test files demonstrating language features:
 
-- `simple_test.yo`: Basic variable declarations
-- `function_test.yo`: Function definitions
-- `function_call_test.yo`: Function calls
-- `data_structure_test.yo`: Arrays and dictionaries
-- `control_flow_test.yo`: If/else statements
-- `print_test.yo`: Print statements
-- `exec_test.yo`: Executable compilation test
-- `test.yo`: Original simple test
-- `test2.yo`: Complex test with all features
+- `basic_test.yo` - Basic language features including variable declarations and simple expressions
+- `math_operations_test.yo` - Mathematical operations (addition, subtraction, multiplication, division)
+- `expressions_test.yo` - Various expressions including arithmetic and comparison operations
+- `function_test.yo` - Function definitions and closures
+- `function_call_test.yo` - Function calls with parameters and return values
+- `data_structure_test.yo` - Array and dictionary data structures
+- `control_flow_test.yo` - Control flow statements (if/else, while loops)
+- `print_test.yo` - Print statements with multiple arguments
+- `llvm_test.yo` - LLVM IR generation test
+- `exec_test.yo` - Executable compilation test
+- `test.yo` - Original simple test case
+- `test2.yo` - Comprehensive test with all language features
+
+Example usage:
+```bash
+# Run with interpreter
+./bin/yointerp tests/basic_test.yo
+
+# Compile to executable and run
+./bin/yolangc tests/basic_test.yo basic_test
+./basic_test
+```
+
+## Running Tests
+
+Tests can be run manually using the following patterns:
+
+```bash
+# Run a test with the interpreter
+./bin/yointerp tests/<test_file>.yo
+
+# Compile a test to an executable and run
+./bin/yolangc tests/<test_file>.yo test_output/<test_name>
+./test_output/<test_name>
+
+# Generate LLVM IR for a test
+./bin/yolang tests/<test_file>.yo
+```
+
+For automated testing, you can create a simple test script:
+
+```bash
+#!/bin/bash
+TESTS=("basic_test" "math_operations_test" "expressions_test" "function_test")
+
+for test in "${TESTS[@]}"; do
+    echo "Testing $test..."
+    ./bin/yolangc tests/$test.yo test_output/$test
+    if [ $? -eq 0 ]; then
+        ./test_output/$test
+        echo "$test: PASSED"
+    else
+        echo "$test: FAILED"
+    fi
+done
+```
+
+It's recommended to create a `test_output/` directory to store compiled test executables:
+```bash
+mkdir -p test_output
+```
 
 ## Dependencies
 
