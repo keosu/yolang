@@ -17,6 +17,7 @@ enum Opcode : uint8_t {
     OpEqual,
     OpNotEqual,
     OpGreaterThan,
+    OpLessThan,
     OpMinus,
     OpBang,
     OpJumpNotTruthy,

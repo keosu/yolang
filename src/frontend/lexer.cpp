@@ -138,8 +138,23 @@ Token Lexer::nextToken() {
 }
 
 void Lexer::skipWhitespace() {
-    while (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') {
-        readChar();
+    while (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '/') {
+        // Handle comments
+        if (ch == '/') {
+            if (readPosition < input.length() && input[readPosition] == '/') {
+                // Skip until end of line
+                while (ch != '\n' && ch != 0) {
+                    readChar();
+                }
+                continue;
+            }
+        }
+        
+        if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') {
+            readChar();
+        } else {
+            break;
+        }
     }
 }
 

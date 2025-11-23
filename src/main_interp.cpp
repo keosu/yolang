@@ -55,6 +55,16 @@ int main(int argc, char* argv[]) {
     std::cout << "Generated " << bytecode.size() << " bytecode instructions" << std::endl;
     std::cout << "Generated " << constants.size() << " constants" << std::endl;
     
+    // Print constants
+    std::cout << "\nConstants:" << std::endl;
+    for (size_t i = 0; i < constants.size(); ++i) {
+        if (constants[i]) {
+            std::cout << i << ": " << constants[i]->inspect() << " (" << constants[i]->type() << ")" << std::endl;
+        } else {
+            std::cout << i << ": null" << std::endl;
+        }
+    }
+    
     // Print bytecode
     std::cout << "\nBytecode:" << std::endl;
     for (size_t i = 0; i < bytecode.size();) {
@@ -79,7 +89,7 @@ int main(int argc, char* argv[]) {
     VM vm(bytecode, constants);
     auto result = vm.run();
     if (result) {
-        std::cout << "Result: " << result->inspect() << std::endl;
+        std::cout << "Final result: " << result->inspect() << std::endl;
     }
     
     std::cout << "\nExecution completed!" << std::endl;

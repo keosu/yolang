@@ -1,13 +1,37 @@
 #include "vm.h"
 #include "std.h"
 #include <iostream>
+#include <algorithm>
+#include <unordered_map>
 
 VM::VM(const std::vector<uint8_t>& bytecode, const std::vector<std::unique_ptr<Object>>& constants) 
     : bytecode(bytecode), ip(0), sp(0) {
     // Copy constants
     for (const auto& constant : constants) {
-        // In a real implementation we would deep copy
-        this->constants.push_back(std::unique_ptr<Object>(nullptr));
+        if (constant) {
+            switch (constant->type()) {
+                case INTEGER_OBJ: {
+                    Integer* intObj = static_cast<Integer*>(constant.get());
+                    this->constants.push_back(std::make_unique<Integer>(intObj->value));
+                    break;
+                }
+                case STRING_OBJ: {
+                    String* strObj = static_cast<String*>(constant.get());
+                    this->constants.push_back(std::make_unique<String>(strObj->value));
+                    break;
+                }
+                case BOOLEAN_OBJ: {
+                    Boolean* boolObj = static_cast<Boolean*>(constant.get());
+                    this->constants.push_back(std::make_unique<Boolean>(boolObj->value));
+                    break;
+                }
+                default:
+                    this->constants.push_back(std::make_unique<Null>());
+                    break;
+            }
+        } else {
+            this->constants.push_back(std::make_unique<Null>());
+        }
     }
     
     // Initialize stack
@@ -15,6 +39,12 @@ VM::VM(const std::vector<uint8_t>& bytecode, const std::vector<std::unique_ptr<O
     
     // Initialize globals
     globals.resize(GLOBALS_SIZE);
+    
+    // Initialize symbol table for global variables
+    globalSymbols["print"] = 0;  // print function at index 0
+    
+    // Initialize standard library
+    stdLib = std::make_unique<StandardLibrary>();
 }
 
 std::unique_ptr<Object> VM::run() {
@@ -28,8 +58,7 @@ std::unique_ptr<Object> VM::run() {
                     if (constIndex >= constants.size()) {
                         return std::make_unique<Error>("constant index out of bounds");
                     }
-                    // In a real implementation, we would push the constant object
-                    push(std::make_unique<Null>());
+                    push(std::move(constants[constIndex]));
                 }
                 break;
                 
@@ -40,7 +69,14 @@ std::unique_ptr<Object> VM::run() {
                     }
                     auto right = pop();
                     auto left = pop();
-                    push(std::make_unique<Null>());
+                    
+                    if (left->type() == INTEGER_OBJ && right->type() == INTEGER_OBJ) {
+                        long long leftVal = static_cast<Integer*>(left.get())->value;
+                        long long rightVal = static_cast<Integer*>(right.get())->value;
+                        push(std::make_unique<Integer>(leftVal + rightVal));
+                    } else {
+                        push(std::make_unique<Null>());
+                    }
                 }
                 break;
                 
@@ -51,7 +87,14 @@ std::unique_ptr<Object> VM::run() {
                     }
                     auto right = pop();
                     auto left = pop();
-                    push(std::make_unique<Null>());
+                    
+                    if (left->type() == INTEGER_OBJ && right->type() == INTEGER_OBJ) {
+                        long long leftVal = static_cast<Integer*>(left.get())->value;
+                        long long rightVal = static_cast<Integer*>(right.get())->value;
+                        push(std::make_unique<Integer>(leftVal - rightVal));
+                    } else {
+                        push(std::make_unique<Null>());
+                    }
                 }
                 break;
                 
@@ -62,7 +105,14 @@ std::unique_ptr<Object> VM::run() {
                     }
                     auto right = pop();
                     auto left = pop();
-                    push(std::make_unique<Null>());
+                    
+                    if (left->type() == INTEGER_OBJ && right->type() == INTEGER_OBJ) {
+                        long long leftVal = static_cast<Integer*>(left.get())->value;
+                        long long rightVal = static_cast<Integer*>(right.get())->value;
+                        push(std::make_unique<Integer>(leftVal * rightVal));
+                    } else {
+                        push(std::make_unique<Null>());
+                    }
                 }
                 break;
                 
@@ -73,7 +123,18 @@ std::unique_ptr<Object> VM::run() {
                     }
                     auto right = pop();
                     auto left = pop();
-                    push(std::make_unique<Null>());
+                    
+                    if (left->type() == INTEGER_OBJ && right->type() == INTEGER_OBJ) {
+                        long long leftVal = static_cast<Integer*>(left.get())->value;
+                        long long rightVal = static_cast<Integer*>(right.get())->value;
+                        if (rightVal != 0) {
+                            push(std::make_unique<Integer>(leftVal / rightVal));
+                        } else {
+                            push(std::make_unique<Error>("division by zero"));
+                        }
+                    } else {
+                        push(std::make_unique<Null>());
+                    }
                 }
                 break;
                 
@@ -93,8 +154,18 @@ std::unique_ptr<Object> VM::run() {
                 {
                     auto right = pop();
                     auto left = pop();
-                    // In a real implementation, we would compare the objects
-                    push(std::make_unique<Boolean>(false));
+                    
+                    if (left->type() == INTEGER_OBJ && right->type() == INTEGER_OBJ) {
+                        long long leftVal = static_cast<Integer*>(left.get())->value;
+                        long long rightVal = static_cast<Integer*>(right.get())->value;
+                        push(std::make_unique<Boolean>(leftVal == rightVal));
+                    } else if (left->type() == BOOLEAN_OBJ && right->type() == BOOLEAN_OBJ) {
+                        bool leftVal = static_cast<Boolean*>(left.get())->value;
+                        bool rightVal = static_cast<Boolean*>(right.get())->value;
+                        push(std::make_unique<Boolean>(leftVal == rightVal));
+                    } else {
+                        push(std::make_unique<Boolean>(false));
+                    }
                 }
                 break;
                 
@@ -102,8 +173,18 @@ std::unique_ptr<Object> VM::run() {
                 {
                     auto right = pop();
                     auto left = pop();
-                    // In a real implementation, we would compare the objects
-                    push(std::make_unique<Boolean>(true));
+                    
+                    if (left->type() == INTEGER_OBJ && right->type() == INTEGER_OBJ) {
+                        long long leftVal = static_cast<Integer*>(left.get())->value;
+                        long long rightVal = static_cast<Integer*>(right.get())->value;
+                        push(std::make_unique<Boolean>(leftVal != rightVal));
+                    } else if (left->type() == BOOLEAN_OBJ && right->type() == BOOLEAN_OBJ) {
+                        bool leftVal = static_cast<Boolean*>(left.get())->value;
+                        bool rightVal = static_cast<Boolean*>(right.get())->value;
+                        push(std::make_unique<Boolean>(leftVal != rightVal));
+                    } else {
+                        push(std::make_unique<Boolean>(true));
+                    }
                 }
                 break;
                 
@@ -111,24 +192,55 @@ std::unique_ptr<Object> VM::run() {
                 {
                     auto right = pop();
                     auto left = pop();
-                    // In a real implementation, we would compare the objects
-                    push(std::make_unique<Boolean>(false));
+                    
+                    if (left->type() == INTEGER_OBJ && right->type() == INTEGER_OBJ) {
+                        long long leftVal = static_cast<Integer*>(left.get())->value;
+                        long long rightVal = static_cast<Integer*>(right.get())->value;
+                        push(std::make_unique<Boolean>(leftVal > rightVal));
+                    } else {
+                        push(std::make_unique<Boolean>(false));
+                    }
+                }
+                break;
+                
+            case OpLessThan:
+                {
+                    auto right = pop();
+                    auto left = pop();
+                    
+                    if (left->type() == INTEGER_OBJ && right->type() == INTEGER_OBJ) {
+                        long long leftVal = static_cast<Integer*>(left.get())->value;
+                        long long rightVal = static_cast<Integer*>(right.get())->value;
+                        push(std::make_unique<Boolean>(leftVal < rightVal));
+                    } else {
+                        push(std::make_unique<Boolean>(false));
+                    }
                 }
                 break;
                 
             case OpMinus:
                 {
                     auto operand = pop();
-                    // In a real implementation, we would negate the operand
-                    push(std::make_unique<Null>());
+                    
+                    if (operand->type() == INTEGER_OBJ) {
+                        long long val = static_cast<Integer*>(operand.get())->value;
+                        push(std::make_unique<Integer>(-val));
+                    } else {
+                        push(std::make_unique<Null>());
+                    }
                 }
                 break;
                 
             case OpBang:
                 {
                     auto operand = pop();
-                    // In a real implementation, we would negate the boolean value
-                    push(std::make_unique<Boolean>(false));
+                    
+                    if (operand->type() == BOOLEAN_OBJ) {
+                        bool val = static_cast<Boolean*>(operand.get())->value;
+                        push(std::make_unique<Boolean>(!val));
+                    } else {
+                        push(std::make_unique<Boolean>(false));
+                    }
                 }
                 break;
                 
@@ -143,9 +255,25 @@ std::unique_ptr<Object> VM::run() {
                 {
                     uint16_t pos = readUint16();
                     auto condition = pop();
-                    // In a real implementation, we would check if the condition is truthy
-                    // For now, we just jump always
-                    ip = pos;
+                    bool isTruthy = false;
+                    
+                    if (condition) {
+                        switch (condition->type()) {
+                            case BOOLEAN_OBJ:
+                                isTruthy = static_cast<Boolean*>(condition.get())->value;
+                                break;
+                            case INTEGER_OBJ:
+                                isTruthy = static_cast<Integer*>(condition.get())->value != 0;
+                                break;
+                            default:
+                                isTruthy = true;
+                                break;
+                        }
+                    }
+                    
+                    if (!isTruthy) {
+                        ip = pos;
+                    }
                 }
                 break;
                 
@@ -166,8 +294,28 @@ std::unique_ptr<Object> VM::run() {
             case OpGetGlobal:
                 {
                     uint16_t globalIndex = readUint16();
-                    if (globalIndex < globals.size()) {
-                        push(std::make_unique<Null>());
+                    if (globalIndex < globals.size() && globals[globalIndex]) {
+                        // Create a copy of the object
+                        switch (globals[globalIndex]->type()) {
+                            case INTEGER_OBJ: {
+                                Integer* intObj = static_cast<Integer*>(globals[globalIndex].get());
+                                push(std::make_unique<Integer>(intObj->value));
+                                break;
+                            }
+                            case STRING_OBJ: {
+                                String* strObj = static_cast<String*>(globals[globalIndex].get());
+                                push(std::make_unique<String>(strObj->value));
+                                break;
+                            }
+                            case BOOLEAN_OBJ: {
+                                Boolean* boolObj = static_cast<Boolean*>(globals[globalIndex].get());
+                                push(std::make_unique<Boolean>(boolObj->value));
+                                break;
+                            }
+                            default:
+                                push(std::make_unique<Null>());
+                                break;
+                        }
                     } else {
                         push(std::make_unique<Null>());
                     }
@@ -178,8 +326,14 @@ std::unique_ptr<Object> VM::run() {
                 {
                     uint16_t numElements = readUint16();
                     auto array = std::make_unique<Array>();
-                    // In a real implementation, we would pop elements from the stack
-                    // and add them to the array
+                    // Pop elements from the stack and add them to the array
+                    if (sp >= numElements) {
+                        for (uint16_t i = 0; i < numElements; ++i) {
+                            array->elements.push_back(pop());
+                        }
+                        // Reverse the order since we popped from the stack
+                        std::reverse(array->elements.begin(), array->elements.end());
+                    }
                     push(std::move(array));
                 }
                 break;
@@ -188,8 +342,16 @@ std::unique_ptr<Object> VM::run() {
                 {
                     uint16_t numPairs = readUint16();
                     auto hash = std::make_unique<Hash>();
-                    // In a real implementation, we would pop pairs from the stack
-                    // and add them to the hash
+                    // Pop pairs from the stack and add them to the hash
+                    if (sp >= numPairs * 2) {
+                        for (uint16_t i = 0; i < numPairs; ++i) {
+                            auto value = pop();
+                            auto key = pop();
+                            if (key && value) {
+                                hash->pairs[key->inspect()] = std::move(value);
+                            }
+                        }
+                    }
                     push(std::move(hash));
                 }
                 break;
@@ -197,9 +359,30 @@ std::unique_ptr<Object> VM::run() {
             case OpCall:
                 {
                     uint16_t numArgs = readUint16();
-                    // In a real implementation, we would call the function
-                    // with the provided arguments
-                    push(std::make_unique<Null>());
+                    // Collect arguments
+                    std::vector<std::unique_ptr<Object>> args;
+                    if (sp >= numArgs + 1) {  // +1 for the function itself
+                        // Pop the arguments first
+                        for (uint16_t i = 0; i < numArgs; ++i) {
+                            args.push_back(pop());
+                        }
+                        // Reverse the order since we popped from the stack
+                        std::reverse(args.begin(), args.end());
+                        
+                        // Pop the function last
+                        auto functionObj = pop();
+                        
+                        // Check if it's a built-in function
+                        if (functionObj && functionObj->type() == STRING_OBJ) {
+                            String* funcName = static_cast<String*>(functionObj.get());
+                            auto result = stdLib->callFunction(funcName->value, args);
+                            push(std::move(result));
+                        } else {
+                            push(std::make_unique<Null>());
+                        }
+                    } else {
+                        push(std::make_unique<Error>("stack underflow in OpCall"));
+                    }
                 }
                 break;
                 
@@ -232,7 +415,7 @@ std::unique_ptr<Object> VM::run() {
 
 std::unique_ptr<Object> VM::pop() {
     if (sp == 0) {
-        return std::make_unique<Error>("stack underflow");
+        return std::make_unique<Null>();
     }
     
     sp--;
@@ -241,7 +424,7 @@ std::unique_ptr<Object> VM::pop() {
 
 void VM::push(std::unique_ptr<Object> obj) {
     if (sp >= STACK_SIZE) {
-        // In a real implementation, we would return an error
+        // In a real implementation, we would handle this error appropriately
         return;
     }
     

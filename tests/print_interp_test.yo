@@ -1,0 +1,6 @@
+print("Hello from interpreter");
+let x = 10;
+let y = 20;
+print("x =", x, "y =", y);
+let sum = x + y;
+print("Sum =", sum);

@@ -15,10 +15,16 @@
 #include <llvm/Support/raw_ostream.h>
 #endif
 
-LLVMCodeGenerator::LLVMCodeGenerator(const std::string& moduleName) : moduleName(moduleName) {
+LLVMCodeGenerator::LLVMCodeGenerator(const std::string& moduleName) 
 #ifdef HAS_LLVM
-    module = std::make_unique<llvm::Module>(moduleName, context);
-    builder = std::make_unique<llvm::IRBuilder<>>(context);
+    : context(),
+      module(std::make_unique<llvm::Module>(moduleName, context)),
+      builder(std::make_unique<llvm::IRBuilder<>>(context))
+#endif
+{
+#ifdef HAS_LLVM
+    // Set the target triple to x86_64 Linux (matching reference implementation)
+    module->setTargetTriple("x86_64-pc-linux-gnu");
 #endif
 }
 

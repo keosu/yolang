@@ -15,6 +15,7 @@ std::string opcodeToString(Opcode op) {
         case OpEqual: return "OpEqual";
         case OpNotEqual: return "OpNotEqual";
         case OpGreaterThan: return "OpGreaterThan";
+        case OpLessThan: return "OpLessThan";
         case OpMinus: return "OpMinus";
         case OpBang: return "OpBang";
         case OpJumpNotTruthy: return "OpJumpNotTruthy";
@@ -56,6 +57,7 @@ uint8_t opcodeArgCount(Opcode op) {
         case OpEqual:
         case OpNotEqual:
         case OpGreaterThan:
+        case OpLessThan:
         case OpMinus:
         case OpBang:
         case OpNull:

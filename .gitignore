@@ -19,6 +19,7 @@ test-*
 *_test
 *_test.exe
 *_test.out
+test_output/
 
 # Debug files
 *.dSYM

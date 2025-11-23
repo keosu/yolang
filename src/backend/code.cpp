@@ -1,4 +1,7 @@
 #include "code.h"
+#include "ast.h"
+#include "object.h"
+#include <unordered_map>
 #include <iostream>
 
 Compiler::Compiler() {
@@ -18,7 +21,30 @@ std::vector<std::unique_ptr<Object>> Compiler::getConstants() const {
     // Create a copy of constants
     std::vector<std::unique_ptr<Object>> result;
     for (const auto& constant : constants) {
-        result.push_back(std::unique_ptr<Object>(nullptr)); // Placeholder
+        if (constant) {
+            switch (constant->type()) {
+                case INTEGER_OBJ: {
+                    Integer* intObj = static_cast<Integer*>(constant.get());
+                    result.push_back(std::make_unique<Integer>(intObj->value));
+                    break;
+                }
+                case STRING_OBJ: {
+                    String* strObj = static_cast<String*>(constant.get());
+                    result.push_back(std::make_unique<String>(strObj->value));
+                    break;
+                }
+                case BOOLEAN_OBJ: {
+                    Boolean* boolObj = static_cast<Boolean*>(constant.get());
+                    result.push_back(std::make_unique<Boolean>(boolObj->value));
+                    break;
+                }
+                default:
+                    result.push_back(std::make_unique<Null>());
+                    break;
+            }
+        } else {
+            result.push_back(std::make_unique<Null>());
+        }
     }
     return result;
 }
@@ -86,15 +112,20 @@ size_t Compiler::emit(Opcode op, std::vector<uint16_t> operands) {
 }
 
 void Compiler::compileLetStatement(const LetStatement& stmt) {
+    // Add variable name to symbol table
+    if (symbolTable.find(stmt.name) == symbolTable.end()) {
+        symbolTable[stmt.name] = symbolTable.size();
+    }
+    
     if (stmt.value) {
         compileExpression(*stmt.value);
     } else {
         emit(OpNull);
     }
     
-    // For now, we just emit a placeholder for setting a global variable
-    // In a real implementation, we would need to track variable names
-    emit(OpSetGlobal, {0});
+    // Get the variable index
+    uint16_t varIndex = symbolTable[stmt.name];
+    emit(OpSetGlobal, {varIndex});
 }
 
 void Compiler::compileReturnStatement(const ReturnStatement& stmt) {
@@ -123,9 +154,22 @@ void Compiler::compileBlockStatement(const BlockStatement& stmt) {
 }
 
 void Compiler::compileIdentifier(const Identifier& expr) {
-    // For now, we just emit a placeholder for getting a global variable
-    // In a real implementation, we would need to look up the variable
-    emit(OpGetGlobal, {0});
+    // Check if it's a built-in function
+    if (expr.value == "print") {
+        // For built-in functions, we put the function name as a string constant
+        auto funcName = std::make_unique<String>("print");
+        size_t constIndex = addConstant(std::move(funcName));
+        emit(OpConstant, {static_cast<uint16_t>(constIndex)});
+    } else {
+        // Look up variable in symbol table
+        auto it = symbolTable.find(expr.value);
+        if (it != symbolTable.end()) {
+            emit(OpGetGlobal, {static_cast<uint16_t>(it->second)});
+        } else {
+            // For now, we just emit a placeholder for getting a global variable
+            emit(OpGetGlobal, {0});
+        }
+    }
 }
 
 void Compiler::compileIntegerLiteral(const IntegerLiteral& expr) {
@@ -192,9 +236,7 @@ void Compiler::compileInfixExpression(const InfixExpression& expr) {
     } else if (expr.op == ">") {
         emit(OpGreaterThan);
     } else if (expr.op == "<") {
-        // We can implement < as > with operands swapped
-        emit(OpGreaterThan);
-        // In a real implementation, we would need to swap the top two stack elements
+        emit(OpLessThan);
     }
 }
 
@@ -214,7 +256,7 @@ void Compiler::compileIfExpression(const IfExpression& expr) {
         compileStatement(*expr.consequence);
     }
     
-    // Emit jump instruction with placeholder offset
+    // Emit jump instruction to skip alternative
     size_t jumpPos = emit(OpJump, {0});
     
     // Calculate offset for the jump-if-falsy instruction
@@ -223,12 +265,13 @@ void Compiler::compileIfExpression(const IfExpression& expr) {
     instructions[jumpNotTruthyPos + 2] = static_cast<uint8_t>(afterConsequencePos);
     
     // Compile alternative if it exists
+    size_t afterAlternativePos = afterConsequencePos;
     if (expr.alternative) {
         compileStatement(*expr.alternative);
+        afterAlternativePos = instructions.size();
     }
     
     // Update jump instruction to jump to the end
-    size_t afterAlternativePos = instructions.size();
     instructions[jumpPos + 1] = static_cast<uint8_t>(afterAlternativePos >> 8);
     instructions[jumpPos + 2] = static_cast<uint8_t>(afterAlternativePos);
 }
