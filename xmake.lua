@@ -20,6 +20,9 @@ end
 -- 包含测试目录配置
 includes("tests")
 
+-- 包含运行时库配置
+includes("runtime")
+
 -- 解释器执行环境
 target("yointerp")
     set_kind("binary")

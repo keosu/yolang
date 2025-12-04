@@ -19,16 +19,245 @@ LLVMCodeGenerator::LLVMCodeGenerator(const std::string& moduleName)
 #ifdef HAS_LLVM
     : context(),
       module(std::make_unique<llvm::Module>(moduleName, context)),
-      builder(std::make_unique<llvm::IRBuilder<>>(context))
+      builder(std::make_unique<llvm::IRBuilder<>>(context)),
+      yort_print_int_func(nullptr),
+      yort_print_string_func(nullptr),
+      yort_print_bool_func(nullptr),
+      yort_print_array_func(nullptr),
+      yort_print_hash_func(nullptr),
+      yort_print_space_func(nullptr),
+      yort_print_newline_func(nullptr),
+      yort_input_func(nullptr),
+      yort_input_prompt_func(nullptr),
+      yort_array_create_func(nullptr),
+      yort_hash_create_func(nullptr),
+      yort_value_create_int_func(nullptr),
+      yort_value_create_string_func(nullptr),
+      yort_value_create_bool_func(nullptr),
+      yort_array_push_func(nullptr),
+      yort_hash_set_func(nullptr)
 #endif
 {
 #ifdef HAS_LLVM
     // Set the target triple to x86_64 Linux (matching reference implementation)
     module->setTargetTriple("x86_64-pc-linux-gnu");
+    
+    // Declare runtime functions
+    declareRuntimeFunctions();
 #endif
 }
 
 LLVMCodeGenerator::~LLVMCodeGenerator() = default;
+
+#ifdef HAS_LLVM
+void LLVMCodeGenerator::declareRuntimeFunctions() {
+    // Declare yort_print_int(int64_t)
+    llvm::FunctionType* print_int_type = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        {llvm::Type::getInt64Ty(context)},
+        false
+    );
+    yort_print_int_func = llvm::Function::Create(
+        print_int_type,
+        llvm::Function::ExternalLinkage,
+        "yort_print_int",
+        module.get()
+    );
+    
+    // Declare yort_print_string(const char*)
+    llvm::FunctionType* print_string_type = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        {llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0)},
+        false
+    );
+    yort_print_string_func = llvm::Function::Create(
+        print_string_type,
+        llvm::Function::ExternalLinkage,
+        "yort_print_string",
+        module.get()
+    );
+    
+    // Declare yort_print_bool(int)
+    llvm::FunctionType* print_bool_type = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        {llvm::Type::getInt32Ty(context)},
+        false
+    );
+    yort_print_bool_func = llvm::Function::Create(
+        print_bool_type,
+        llvm::Function::ExternalLinkage,
+        "yort_print_bool",
+        module.get()
+    );
+    
+    // Declare yort_print_array(yort_array_t*)
+    llvm::FunctionType* print_array_type = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        {llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0)},
+        false
+    );
+    yort_print_array_func = llvm::Function::Create(
+        print_array_type,
+        llvm::Function::ExternalLinkage,
+        "yort_print_array",
+        module.get()
+    );
+    
+    // Declare yort_print_hash(yort_hash_t*)
+    llvm::FunctionType* print_hash_type = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        {llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0)},
+        false
+    );
+    yort_print_hash_func = llvm::Function::Create(
+        print_hash_type,
+        llvm::Function::ExternalLinkage,
+        "yort_print_hash",
+        module.get()
+    );
+    
+    // Declare yort_print_space()
+    llvm::FunctionType* print_space_type = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        false
+    );
+    yort_print_space_func = llvm::Function::Create(
+        print_space_type,
+        llvm::Function::ExternalLinkage,
+        "yort_print_space",
+        module.get()
+    );
+    
+    // Declare yort_print_newline()
+    llvm::FunctionType* print_newline_type = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        false
+    );
+    yort_print_newline_func = llvm::Function::Create(
+        print_newline_type,
+        llvm::Function::ExternalLinkage,
+        "yort_print_newline",
+        module.get()
+    );
+    
+    // Declare yort_input() -> char*
+    llvm::FunctionType* input_type = llvm::FunctionType::get(
+        llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+        false
+    );
+    yort_input_func = llvm::Function::Create(
+        input_type,
+        llvm::Function::ExternalLinkage,
+        "yort_input",
+        module.get()
+    );
+    
+    // Declare yort_input_prompt(const char*) -> char*
+    llvm::FunctionType* input_prompt_type = llvm::FunctionType::get(
+        llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+        {llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0)},
+        false
+    );
+    yort_input_prompt_func = llvm::Function::Create(
+        input_prompt_type,
+        llvm::Function::ExternalLinkage,
+        "yort_input_prompt",
+        module.get()
+    );
+    
+    // Declare yort_array_create() -> yort_array_t* (as i8*)
+    llvm::FunctionType* array_create_type = llvm::FunctionType::get(
+        llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+        false
+    );
+    yort_array_create_func = llvm::Function::Create(
+        array_create_type,
+        llvm::Function::ExternalLinkage,
+        "yort_array_create",
+        module.get()
+    );
+    
+    // Declare yort_hash_create() -> yort_hash_t* (as i8*)
+    llvm::FunctionType* hash_create_type = llvm::FunctionType::get(
+        llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+        false
+    );
+    yort_hash_create_func = llvm::Function::Create(
+        hash_create_type,
+        llvm::Function::ExternalLinkage,
+        "yort_hash_create",
+        module.get()
+    );
+    
+    // Declare yort_value_create_int(int64_t) -> yort_value_t* (as i8*)
+    llvm::FunctionType* value_create_int_type = llvm::FunctionType::get(
+        llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+        {llvm::Type::getInt64Ty(context)},
+        false
+    );
+    yort_value_create_int_func = llvm::Function::Create(
+        value_create_int_type,
+        llvm::Function::ExternalLinkage,
+        "yort_value_create_int",
+        module.get()
+    );
+    
+    // Declare yort_value_create_string(const char*) -> yort_value_t* (as i8*)
+    llvm::FunctionType* value_create_string_type = llvm::FunctionType::get(
+        llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+        {llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0)},
+        false
+    );
+    yort_value_create_string_func = llvm::Function::Create(
+        value_create_string_type,
+        llvm::Function::ExternalLinkage,
+        "yort_value_create_string",
+        module.get()
+    );
+    
+    // Declare yort_value_create_bool(int) -> yort_value_t* (as i8*)
+    llvm::FunctionType* value_create_bool_type = llvm::FunctionType::get(
+        llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+        {llvm::Type::getInt32Ty(context)},
+        false
+    );
+    yort_value_create_bool_func = llvm::Function::Create(
+        value_create_bool_type,
+        llvm::Function::ExternalLinkage,
+        "yort_value_create_bool",
+        module.get()
+    );
+    
+    // Declare yort_array_push(yort_array_t*, yort_value_t*)
+    llvm::FunctionType* array_push_type = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        {llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+         llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0)},
+        false
+    );
+    yort_array_push_func = llvm::Function::Create(
+        array_push_type,
+        llvm::Function::ExternalLinkage,
+        "yort_array_push",
+        module.get()
+    );
+    
+    // Declare yort_hash_set(yort_hash_t*, const char*, yort_value_t*)
+    llvm::FunctionType* hash_set_type = llvm::FunctionType::get(
+        llvm::Type::getVoidTy(context),
+        {llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+         llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0),
+         llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0)},
+        false
+    );
+    yort_hash_set_func = llvm::Function::Create(
+        hash_set_type,
+        llvm::Function::ExternalLinkage,
+        "yort_hash_set",
+        module.get()
+    );
+}
+#endif
 
 bool LLVMCodeGenerator::generate(const Program& program) {
 #ifdef HAS_LLVM
@@ -147,13 +376,9 @@ llvm::Value* LLVMCodeGenerator::generateExpression(const Expression& expression)
         // std::cerr << "Processing CallExpression" << std::endl;
         return generateCallExpression(*callExpr);
     } else if (const ArrayLiteral* arrayLit = dynamic_cast<const ArrayLiteral*>(&expression)) {
-        // Arrays are complex structures - for now return a placeholder
-        // TODO: Implement proper array support with dynamic allocation
-        return llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
+        return generateArrayLiteral(*arrayLit);
     } else if (const HashLiteral* hashLit = dynamic_cast<const HashLiteral*>(&expression)) {
-        // Hashes are complex structures - for now return a placeholder
-        // TODO: Implement proper hash/map support
-        return llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
+        return generateHashLiteral(*hashLit);
     }
     
     return nullptr;
@@ -170,6 +395,19 @@ void LLVMCodeGenerator::generateLetStatement(const LetStatement& stmt) {
     llvm::Value* value = nullptr;
     if (stmt.value) {
         value = generateExpression(*stmt.value);
+        
+        // Track type information
+        if (dynamic_cast<const ArrayLiteral*>(stmt.value.get())) {
+            valueTypes[stmt.name] = "array";
+        } else if (dynamic_cast<const HashLiteral*>(stmt.value.get())) {
+            valueTypes[stmt.name] = "hash";
+        } else if (dynamic_cast<const StringLiteral*>(stmt.value.get())) {
+            valueTypes[stmt.name] = "string";
+        } else if (dynamic_cast<const IntegerLiteral*>(stmt.value.get())) {
+            valueTypes[stmt.name] = "int";
+        } else if (dynamic_cast<const BooleanLiteral*>(stmt.value.get())) {
+            valueTypes[stmt.name] = "bool";
+        }
     }
     
     if (!value) {
@@ -493,182 +731,154 @@ void* LLVMCodeGenerator::generateFunctionLiteral(const FunctionLiteral& expr) {
 
 #ifdef HAS_LLVM
 llvm::Value* LLVMCodeGenerator::generateCallExpression(const CallExpression& expr) {
-    // Handle built-in functions like print
+    // Handle built-in functions
     if (const Identifier* ident = dynamic_cast<const Identifier*>(expr.function.get())) {
+        // Handle input() function
+        if (ident->value == "input") {
+            if (expr.arguments.empty()) {
+                // input() - no prompt
+                return builder->CreateCall(yort_input_func, {}, "input_result");
+            } else {
+                // input(prompt) - with prompt
+                llvm::Value* promptValue = generateExpression(*expr.arguments[0]);
+                if (promptValue) {
+                    return builder->CreateCall(yort_input_prompt_func, {promptValue}, "input_result");
+                }
+                return builder->CreateCall(yort_input_func, {}, "input_result");
+            }
+        }
+        
+        // Handle print() function  
         if (ident->value == "print") {
-            // Check if we have array/hash literals that need special handling
-            std::vector<std::string> literalStrings;
-            bool hasComplexLiterals = false;
-            
-            for (const auto& arg : expr.arguments) {
-                if (dynamic_cast<const ArrayLiteral*>(arg.get()) || 
-                    dynamic_cast<const HashLiteral*>(arg.get())) {
-                    hasComplexLiterals = true;
-                    break;
-                }
-            }
-            
-            // If we have complex literals, generate them as compile-time strings
-            if (hasComplexLiterals) {
-                // Build output string with inline literal representations
-                std::string fullOutput = "";
-                std::vector<llvm::Value*> dynamicValues;
-                
-                for (const auto& arg : expr.arguments) {
-                    if (const ArrayLiteral* arrLit = dynamic_cast<const ArrayLiteral*>(arg.get())) {
-                        std::string arrStr = "[";
-                        for (size_t i = 0; i < arrLit->elements.size(); ++i) {
-                            if (i > 0) arrStr += ", ";
-                            if (const IntegerLiteral* intLit = dynamic_cast<const IntegerLiteral*>(arrLit->elements[i].get())) {
-                                arrStr += std::to_string(intLit->value);
-                            } else if (const StringLiteral* strLit = dynamic_cast<const StringLiteral*>(arrLit->elements[i].get())) {
-                                arrStr += strLit->value;
-                            } else if (const BooleanLiteral* boolLit = dynamic_cast<const BooleanLiteral*>(arrLit->elements[i].get())) {
-                                arrStr += boolLit->value ? "true" : "false";
-                            } else {
-                                arrStr += "..."; // nested or complex
-                            }
-                        }
-                        arrStr += "]";
-                        fullOutput += arrStr + " ";
-                    } else if (const HashLiteral* hashLit = dynamic_cast<const HashLiteral*>(arg.get())) {
-                        std::string hashStr = "{";
-                        size_t pairIdx = 0;
-                        for (const auto& pair : hashLit->pairs) {
-                            if (pairIdx > 0) hashStr += ", ";
-                            if (const StringLiteral* keyLit = dynamic_cast<const StringLiteral*>(pair.first.get())) {
-                                hashStr += keyLit->value + ": ";
-                            }
-                            if (const IntegerLiteral* valLit = dynamic_cast<const IntegerLiteral*>(pair.second.get())) {
-                                hashStr += std::to_string(valLit->value);
-                            } else if (const StringLiteral* valLit = dynamic_cast<const StringLiteral*>(pair.second.get())) {
-                                hashStr += valLit->value;
-                            } else if (const BooleanLiteral* valLit = dynamic_cast<const BooleanLiteral*>(pair.second.get())) {
-                                hashStr += valLit->value ? "true" : "false";
-                            } else {
-                                hashStr += "..."; // nested or complex
-                            }
-                            pairIdx++;
-                        }
-                        hashStr += "}";
-                        fullOutput += hashStr + " ";
-                    } else if (const StringLiteral* strLit = dynamic_cast<const StringLiteral*>(arg.get())) {
-                        fullOutput += strLit->value + " ";
-                    } else if (const IntegerLiteral* intLit = dynamic_cast<const IntegerLiteral*>(arg.get())) {
-                        fullOutput += std::to_string(intLit->value) + " ";
-                    } else if (const BooleanLiteral* boolLit = dynamic_cast<const BooleanLiteral*>(arg.get())) {
-                        fullOutput += (boolLit->value ? "true" : "false") + std::string(" ");
-                    } else {
-                        // Dynamic value (identifier, expression, etc.)
-                        fullOutput += "%d ";
-                        llvm::Value* argValue = generateExpression(*arg);
-                        if (argValue) {
-                            dynamicValues.push_back(argValue);
-                        }
-                    }
-                }
-                fullOutput += "\n";
-                
-                // Create string constant
-                llvm::Constant* outputStr = llvm::ConstantDataArray::getString(context, fullOutput, true);
-                llvm::GlobalVariable* gvar = new llvm::GlobalVariable(
-                    *module,
-                    outputStr->getType(),
-                    true,
-                    llvm::GlobalValue::PrivateLinkage,
-                    outputStr,
-                    ".str.complex_print"
-                );
-                
-                llvm::Value* zero = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
-                std::vector<llvm::Value*> indices = {zero, zero};
-                llvm::Value* strPtr = builder->CreateInBoundsGEP(outputStr->getType(), gvar, indices, "strptr");
-                
-                // Get printf
-                llvm::Function* printfFunc = module->getFunction("printf");
-                if (!printfFunc) {
-                    std::vector<llvm::Type*> printfArgTypes;
-                    printfArgTypes.push_back(llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0));
-                    llvm::FunctionType* printfType = llvm::FunctionType::get(
-                        llvm::Type::getInt32Ty(context), printfArgTypes, true);
-                    printfFunc = llvm::Function::Create(
-                        printfType, llvm::Function::ExternalLinkage, "printf", module.get());
-                }
-                
-                std::vector<llvm::Value*> printfArgs;
-                printfArgs.push_back(strPtr);
-                
-                // Add dynamic values that were collected
-                for (auto* dynVal : dynamicValues) {
-                    printfArgs.push_back(dynVal);
-                }
-                
-                return builder->CreateCall(printfFunc, printfArgs, "calltmp");
-            }
-            
-            // Original code for simple cases
-            std::string formatStrValue = "";
+            // Use yort runtime functions for type-specific printing
             for (size_t i = 0; i < expr.arguments.size(); ++i) {
-                if (dynamic_cast<const StringLiteral*>(expr.arguments[i].get())) {
-                    formatStrValue += "%s ";
-                } else {
-                    formatStrValue += "%d ";
+                if (i > 0) {
+                    // Print space between arguments
+                    builder->CreateCall(yort_print_space_func, {});
                 }
-            }
-            formatStrValue += "\n";
-            
-            // Create the format string constant
-            llvm::Constant* formatStr = llvm::ConstantDataArray::getString(context, formatStrValue, true);
-            llvm::GlobalVariable* gvar = new llvm::GlobalVariable(
-                *module,
-                formatStr->getType(),
-                true,
-                llvm::GlobalValue::PrivateLinkage,
-                formatStr,
-                ".str.print"
-            );
-            
-            llvm::Value* zero = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
-            std::vector<llvm::Value*> indices = {zero, zero};
-            llvm::Value* strPtr = builder->CreateInBoundsGEP(formatStr->getType(), gvar, indices, "strptr");
-            
-            // Create the printf function declaration if it doesn't exist
-            llvm::Function* printfFunc = module->getFunction("printf");
-            if (!printfFunc) {
-                std::vector<llvm::Type*> printfArgTypes;
-                printfArgTypes.push_back(llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0));
                 
-                llvm::FunctionType* printfType = llvm::FunctionType::get(
-                    llvm::Type::getInt32Ty(context), 
-                    printfArgTypes, 
-                    true
-                );
+                const auto& arg = expr.arguments[i];
                 
-                printfFunc = llvm::Function::Create(
-                    printfType, 
-                    llvm::Function::ExternalLinkage,
-                    "printf", 
-                    module.get()
-                );
-            }
-            
-            // Prepare printf arguments
-            std::vector<llvm::Value*> printfArgs;
-            printfArgs.push_back(strPtr);
-            
-            // Process each argument
-            for (const auto& arg : expr.arguments) {
-                if (arg) {
-                    llvm::Value* argValue = generateExpression(*arg);
-                    if (argValue) {
-                        printfArgs.push_back(argValue);
+                // Handle array literals - print as compile-time string
+                if (const ArrayLiteral* arrLit = dynamic_cast<const ArrayLiteral*>(arg.get())) {
+                    std::string arrStr = "[";
+                    for (size_t j = 0; j < arrLit->elements.size(); ++j) {
+                        if (j > 0) arrStr += ", ";
+                        if (const IntegerLiteral* intLit = dynamic_cast<const IntegerLiteral*>(arrLit->elements[j].get())) {
+                            arrStr += std::to_string(intLit->value);
+                        } else if (const StringLiteral* strLit = dynamic_cast<const StringLiteral*>(arrLit->elements[j].get())) {
+                            arrStr += strLit->value;
+                        } else if (const BooleanLiteral* boolLit = dynamic_cast<const BooleanLiteral*>(arrLit->elements[j].get())) {
+                            arrStr += boolLit->value ? "true" : "false";
+                        }
+                    }
+                    arrStr += "]";
+                    
+                    llvm::Constant* strConst = llvm::ConstantDataArray::getString(context, arrStr, true);
+                    llvm::GlobalVariable* gvar = new llvm::GlobalVariable(
+                        *module, strConst->getType(), true,
+                        llvm::GlobalValue::PrivateLinkage, strConst, ".str.array"
+                    );
+                    llvm::Value* zero = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
+                    std::vector<llvm::Value*> indices = {zero, zero};
+                    llvm::Value* strPtr = builder->CreateInBoundsGEP(strConst->getType(), gvar, indices, "arrstr");
+                    builder->CreateCall(yort_print_string_func, {strPtr});
+                    continue;
+                }
+                
+                // Handle hash literals - print as compile-time string
+                if (const HashLiteral* hashLit = dynamic_cast<const HashLiteral*>(arg.get())) {
+                    std::string hashStr = "{";
+                    size_t pairIdx = 0;
+                    for (const auto& pair : hashLit->pairs) {
+                        if (pairIdx > 0) hashStr += ", ";
+                        if (const StringLiteral* keyLit = dynamic_cast<const StringLiteral*>(pair.first.get())) {
+                            hashStr += keyLit->value + ": ";
+                        }
+                        if (const IntegerLiteral* valLit = dynamic_cast<const IntegerLiteral*>(pair.second.get())) {
+                            hashStr += std::to_string(valLit->value);
+                        } else if (const StringLiteral* valLit = dynamic_cast<const StringLiteral*>(pair.second.get())) {
+                            hashStr += valLit->value;
+                        } else if (const BooleanLiteral* valLit = dynamic_cast<const BooleanLiteral*>(pair.second.get())) {
+                            hashStr += valLit->value ? "true" : "false";
+                        }
+                        pairIdx++;
+                    }
+                    hashStr += "}";
+                    
+                    llvm::Constant* strConst = llvm::ConstantDataArray::getString(context, hashStr, true);
+                    llvm::GlobalVariable* gvar = new llvm::GlobalVariable(
+                        *module, strConst->getType(), true,
+                        llvm::GlobalValue::PrivateLinkage, strConst, ".str.hash"
+                    );
+                    llvm::Value* zero = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
+                    std::vector<llvm::Value*> indices = {zero, zero};
+                    llvm::Value* strPtr = builder->CreateInBoundsGEP(strConst->getType(), gvar, indices, "hashstr");
+                    builder->CreateCall(yort_print_string_func, {strPtr});
+                    continue;
+                }
+                
+                // Handle string literals
+                if (const StringLiteral* strLit = dynamic_cast<const StringLiteral*>(arg.get())) {
+                    llvm::Value* strValue = generateExpression(*arg);
+                    builder->CreateCall(yort_print_string_func, {strValue});
+                    continue;
+                }
+                
+                // Handle boolean literals
+                if (const BooleanLiteral* boolLit = dynamic_cast<const BooleanLiteral*>(arg.get())) {
+                    llvm::Value* boolValue = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), boolLit->value ? 1 : 0);
+                    builder->CreateCall(yort_print_bool_func, {boolValue});
+                    continue;
+                }
+                
+                // Handle integer literals and expressions
+                if (const IntegerLiteral* intLit = dynamic_cast<const IntegerLiteral*>(arg.get())) {
+                    llvm::Value* intValue = generateExpression(*arg);
+                    if (intValue->getType()->isIntegerTy(32)) {
+                        // Extend to 64-bit
+                        intValue = builder->CreateSExt(intValue, llvm::Type::getInt64Ty(context), "ext64");
+                    }
+                    builder->CreateCall(yort_print_int_func, {intValue});
+                    continue;
+                }
+                
+                // Handle identifiers and expressions
+                llvm::Value* argValue = generateExpression(*arg);
+                if (argValue) {
+                    // Check if this is an identifier with known type
+                    const Identifier* ident = dynamic_cast<const Identifier*>(arg.get());
+                    std::string varType = "";
+                    if (ident && valueTypes.find(ident->value) != valueTypes.end()) {
+                        varType = valueTypes[ident->value];
+                    }
+                    
+                    // Check type and call appropriate print function
+                    if (varType == "array") {
+                        builder->CreateCall(yort_print_array_func, {argValue});
+                    } else if (varType == "hash") {
+                        builder->CreateCall(yort_print_hash_func, {argValue});
+                    } else if (argValue->getType()->isIntegerTy(1)) {
+                        // Boolean value (i1) - extend to i32 for yort_print_bool
+                        llvm::Value* boolInt = builder->CreateZExt(argValue, llvm::Type::getInt32Ty(context), "bool_to_i32");
+                        builder->CreateCall(yort_print_bool_func, {boolInt});
+                    } else if (argValue->getType()->isIntegerTy()) {
+                        // Integer value
+                        if (argValue->getType()->isIntegerTy(32)) {
+                            argValue = builder->CreateSExt(argValue, llvm::Type::getInt64Ty(context), "ext64");
+                        }
+                        builder->CreateCall(yort_print_int_func, {argValue});
+                    } else if (argValue->getType()->isPointerTy()) {
+                        // String value (char*)
+                        builder->CreateCall(yort_print_string_func, {argValue});
                     }
                 }
             }
             
-            llvm::Value* result = builder->CreateCall(printfFunc, printfArgs, "calltmp");
+            // Print newline at the end
+            builder->CreateCall(yort_print_newline_func, {});
             
-            return result;
+            return llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
         }
     }
     
@@ -686,6 +896,123 @@ llvm::Value* LLVMCodeGenerator::generateCallExpression(const CallExpression& exp
     
     return llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
 }
+
+llvm::Value* LLVMCodeGenerator::generateArrayLiteral(const ArrayLiteral& expr) {
+    // Create array
+    llvm::Value* arr = builder->CreateCall(yort_array_create_func, {}, "array");
+    
+    // Push each element
+    for (const auto& elem : expr.elements) {
+        llvm::Value* value = nullptr;
+        
+        if (const IntegerLiteral* intLit = dynamic_cast<const IntegerLiteral*>(elem.get())) {
+            // Create int value
+            llvm::Value* intVal = llvm::ConstantInt::get(llvm::Type::getInt64Ty(context), intLit->value);
+            value = builder->CreateCall(yort_value_create_int_func, {intVal}, "int_val");
+        } else if (const StringLiteral* strLit = dynamic_cast<const StringLiteral*>(elem.get())) {
+            // Create string value
+            llvm::Constant* strConst = llvm::ConstantDataArray::getString(context, strLit->value, true);
+            llvm::GlobalVariable* gvar = new llvm::GlobalVariable(
+                *module, strConst->getType(), true,
+                llvm::GlobalValue::PrivateLinkage, strConst, ".str.arrelem"
+            );
+            llvm::Value* zero = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
+            std::vector<llvm::Value*> indices = {zero, zero};
+            llvm::Value* strPtr = builder->CreateInBoundsGEP(strConst->getType(), gvar, indices, "strptr");
+            value = builder->CreateCall(yort_value_create_string_func, {strPtr}, "str_val");
+        } else if (const BooleanLiteral* boolLit = dynamic_cast<const BooleanLiteral*>(elem.get())) {
+            // Create bool value
+            llvm::Value* boolVal = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), boolLit->value ? 1 : 0);
+            value = builder->CreateCall(yort_value_create_bool_func, {boolVal}, "bool_val");
+        } else {
+            // For complex expressions, try to evaluate
+            llvm::Value* exprVal = generateExpression(*elem);
+            if (exprVal && exprVal->getType()->isIntegerTy()) {
+                if (exprVal->getType()->isIntegerTy(32)) {
+                    exprVal = builder->CreateSExt(exprVal, llvm::Type::getInt64Ty(context), "ext64");
+                } else if (exprVal->getType()->isIntegerTy(1)) {
+                    exprVal = builder->CreateZExt(exprVal, llvm::Type::getInt32Ty(context), "bool_to_i32");
+                    value = builder->CreateCall(yort_value_create_bool_func, {exprVal}, "bool_val");
+                    goto push_value;
+                }
+                value = builder->CreateCall(yort_value_create_int_func, {exprVal}, "expr_val");
+            } else if (exprVal && exprVal->getType()->isPointerTy()) {
+                value = builder->CreateCall(yort_value_create_string_func, {exprVal}, "expr_val");
+            }
+        }
+        
+        push_value:
+        if (value) {
+            builder->CreateCall(yort_array_push_func, {arr, value});
+        }
+    }
+    
+    return arr;
+}
+
+llvm::Value* LLVMCodeGenerator::generateHashLiteral(const HashLiteral& expr) {
+    // Create hash
+    llvm::Value* hash = builder->CreateCall(yort_hash_create_func, {}, "hash");
+    
+    // Set each key-value pair
+    for (const auto& pair : expr.pairs) {
+        // Get key (must be string)
+        const StringLiteral* keyLit = dynamic_cast<const StringLiteral*>(pair.first.get());
+        if (!keyLit) continue; // Skip non-string keys
+        
+        // Create key string constant
+        llvm::Constant* keyConst = llvm::ConstantDataArray::getString(context, keyLit->value, true);
+        llvm::GlobalVariable* keyVar = new llvm::GlobalVariable(
+            *module, keyConst->getType(), true,
+            llvm::GlobalValue::PrivateLinkage, keyConst, ".str.hashkey"
+        );
+        llvm::Value* zero = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
+        std::vector<llvm::Value*> indices = {zero, zero};
+        llvm::Value* keyPtr = builder->CreateInBoundsGEP(keyConst->getType(), keyVar, indices, "keyptr");
+        
+        // Create value
+        llvm::Value* value = nullptr;
+        
+        if (const IntegerLiteral* intLit = dynamic_cast<const IntegerLiteral*>(pair.second.get())) {
+            llvm::Value* intVal = llvm::ConstantInt::get(llvm::Type::getInt64Ty(context), intLit->value);
+            value = builder->CreateCall(yort_value_create_int_func, {intVal}, "int_val");
+        } else if (const StringLiteral* strLit = dynamic_cast<const StringLiteral*>(pair.second.get())) {
+            llvm::Constant* strConst = llvm::ConstantDataArray::getString(context, strLit->value, true);
+            llvm::GlobalVariable* gvar = new llvm::GlobalVariable(
+                *module, strConst->getType(), true,
+                llvm::GlobalValue::PrivateLinkage, strConst, ".str.hashval"
+            );
+            llvm::Value* strPtr = builder->CreateInBoundsGEP(strConst->getType(), gvar, indices, "strptr");
+            value = builder->CreateCall(yort_value_create_string_func, {strPtr}, "str_val");
+        } else if (const BooleanLiteral* boolLit = dynamic_cast<const BooleanLiteral*>(pair.second.get())) {
+            llvm::Value* boolVal = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), boolLit->value ? 1 : 0);
+            value = builder->CreateCall(yort_value_create_bool_func, {boolVal}, "bool_val");
+        } else {
+            // For complex expressions
+            llvm::Value* exprVal = generateExpression(*pair.second);
+            if (exprVal && exprVal->getType()->isIntegerTy()) {
+                if (exprVal->getType()->isIntegerTy(32)) {
+                    exprVal = builder->CreateSExt(exprVal, llvm::Type::getInt64Ty(context), "ext64");
+                } else if (exprVal->getType()->isIntegerTy(1)) {
+                    exprVal = builder->CreateZExt(exprVal, llvm::Type::getInt32Ty(context), "bool_to_i32");
+                    value = builder->CreateCall(yort_value_create_bool_func, {exprVal}, "bool_val");
+                    goto set_hash;
+                }
+                value = builder->CreateCall(yort_value_create_int_func, {exprVal}, "expr_val");
+            } else if (exprVal && exprVal->getType()->isPointerTy()) {
+                value = builder->CreateCall(yort_value_create_string_func, {exprVal}, "expr_val");
+            }
+        }
+        
+        set_hash:
+        if (value) {
+            builder->CreateCall(yort_hash_set_func, {hash, keyPtr, value});
+        }
+    }
+    
+    return hash;
+}
+
 #else
 void* LLVMCodeGenerator::generateCallExpression(const CallExpression& expr) {
     return nullptr;

@@ -69,8 +69,18 @@ int main(int argc, char* argv[]) {
     codegen.getModule()->print(irFile, nullptr);
     irFile.close();
     
-    // Use system clang to compile the LLVM IR to an executable
-    std::string cmd = "clang " + llvm_ir_file + " -o " + output_file;
+    // Get the directory where the compiler binary is located
+    std::string compiler_path = argv[0];
+    std::string compiler_dir = compiler_path.substr(0, compiler_path.find_last_of("/\\"));
+    if (compiler_dir.empty() || compiler_dir == compiler_path) {
+        compiler_dir = ".";
+    }
+    
+    // Path to the runtime library
+    std::string runtime_lib = compiler_dir + "/runtime/libyort.a";
+    
+    // Use system clang to compile the LLVM IR to an executable with runtime library
+    std::string cmd = "clang " + llvm_ir_file + " " + runtime_lib + " -o " + output_file;
     int result = std::system(cmd.c_str());
     
     if (result != 0) {

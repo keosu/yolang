@@ -24,6 +24,29 @@ private:
     std::unique_ptr<llvm::Module> module;
     std::unique_ptr<llvm::IRBuilder<>> builder;
     std::map<std::string, llvm::Value*> namedValues;
+    std::map<std::string, std::string> valueTypes; // Track variable types: "array", "hash", "int", "string", "bool"
+    
+    // Runtime function declarations
+    llvm::Function* yort_print_int_func;
+    llvm::Function* yort_print_string_func;
+    llvm::Function* yort_print_bool_func;
+    llvm::Function* yort_print_array_func;
+    llvm::Function* yort_print_hash_func;
+    llvm::Function* yort_print_space_func;
+    llvm::Function* yort_print_newline_func;
+    llvm::Function* yort_input_func;
+    llvm::Function* yort_input_prompt_func;
+    llvm::Function* yort_array_create_func;
+    llvm::Function* yort_hash_create_func;
+    llvm::Function* yort_value_create_int_func;
+    llvm::Function* yort_value_create_string_func;
+    llvm::Function* yort_value_create_bool_func;
+    llvm::Function* yort_array_push_func;
+    llvm::Function* yort_hash_set_func;
+    
+    void declareRuntimeFunctions();
+    llvm::Value* generateArrayLiteral(const ArrayLiteral& expr);
+    llvm::Value* generateHashLiteral(const HashLiteral& expr);
 #endif
 
 public:
