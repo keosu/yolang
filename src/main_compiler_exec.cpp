@@ -1,6 +1,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "llvm_codegen.h"
+#include "jit/jit_engine.h"
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -18,14 +19,41 @@
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        std::cerr << "Usage: " << argv[0] << " <input_file> [output_file]" << std::endl;
+        std::cerr << "Usage: " << argv[0] << " [options] <input_file> [output_file]" << std::endl;
+        std::cerr << "Options:" << std::endl;
+        std::cerr << "  --jit        Execute using JIT (Just-In-Time) compilation" << std::endl;
+        std::cerr << "  --aot        Compile to executable (Ahead-Of-Time, default)" << std::endl;
         std::cerr << "  input_file:  Source code file to compile" << std::endl;
-        std::cerr << "  output_file: Optional output executable name (default: a.out)" << std::endl;
+        std::cerr << "  output_file: Optional output executable name (default: a.out/a.exe)" << std::endl;
         return 1;
     }
     
-    std::string input_file = argv[1];
-    std::string output_file = (argc > 2) ? argv[2] : "a.out";
+    // Parse command line arguments
+    bool use_jit = false;
+    int file_arg_index = 1;
+    
+    if (argc >= 2 && std::string(argv[1]) == "--jit") {
+        use_jit = true;
+        file_arg_index = 2;
+        if (argc < 3) {
+            std::cerr << "Error: No input file specified" << std::endl;
+            return 1;
+        }
+    } else if (argc >= 2 && std::string(argv[1]) == "--aot") {
+        use_jit = false;
+        file_arg_index = 2;
+        if (argc < 3) {
+            std::cerr << "Error: No input file specified" << std::endl;
+            return 1;
+        }
+    }
+    
+    std::string input_file = argv[file_arg_index];
+    #ifdef _WIN32
+        std::string output_file = (argc > file_arg_index + 1) ? argv[file_arg_index + 1] : "a";
+    #else
+        std::string output_file = (argc > file_arg_index + 1) ? argv[file_arg_index + 1] : "a.out";
+    #endif
     std::string llvm_ir_file = output_file + ".ll";
     
     // Read source file
@@ -57,6 +85,20 @@ int main(int argc, char* argv[]) {
     }
     
 #ifdef HAS_LLVM
+    // JIT mode: execute directly
+    if (use_jit) {
+        JITEngine jit;
+        if (!jit.initialize()) {
+            std::cerr << "Error: Failed to initialize JIT engine" << std::endl;
+            return 1;
+        }
+        
+        // Execute the module
+        int result = jit.executeModule(codegen.getModule());
+        return result;
+    }
+    
+    // AOT mode: compile to executable file
     // Save the generated LLVM IR to a file
     std::error_code ec;
     llvm::raw_fd_ostream irFile(llvm_ir_file, ec, llvm::sys::fs::OF_None);
@@ -76,11 +118,28 @@ int main(int argc, char* argv[]) {
         compiler_dir = ".";
     }
     
-    // Path to the runtime library
-    std::string runtime_lib = compiler_dir + "/runtime/libyort.a";
+    // Path separator
+    #ifdef _WIN32
+        const char* path_sep = "\\";
+        std::string runtime_lib = compiler_dir + "\\runtime\\libyort.lib";
+        std::string exe_ext = ".exe";
+    #else
+        const char* path_sep = "/";
+        std::string runtime_lib = compiler_dir + "/runtime/libyort.a";
+        std::string exe_ext = "";
+    #endif
+    
+    // Add .exe extension on Windows if not present
+    std::string final_output = output_file;
+    #ifdef _WIN32
+        if (final_output.length() < 4 || 
+            final_output.substr(final_output.length() - 4) != ".exe") {
+            final_output += ".exe";
+        }
+    #endif
     
     // Use system clang to compile the LLVM IR to an executable with runtime library
-    std::string cmd = "clang " + llvm_ir_file + " " + runtime_lib + " -o " + output_file;
+    std::string cmd = "clang " + llvm_ir_file + " " + runtime_lib + " -o " + final_output;
     int result = std::system(cmd.c_str());
     
     if (result != 0) {

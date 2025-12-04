@@ -117,6 +117,28 @@ void yort_print_newline(void) {
 
 /* Input functions */
 char* yort_input(void) {
+#ifdef _WIN32
+    /* Windows: use fgets as getline is not available */
+    char buffer[4096];
+    if (fgets(buffer, sizeof(buffer), stdin)) {
+        size_t len = strlen(buffer);
+        /* Remove trailing newline if present */
+        if (len > 0 && buffer[len-1] == '\n') {
+            buffer[len-1] = '\0';
+            len--;
+        }
+        if (len > 0 && buffer[len-1] == '\r') {
+            buffer[len-1] = '\0';
+        }
+        char* line = (char*)malloc(strlen(buffer) + 1);
+        if (line) {
+            strcpy(line, buffer);
+        }
+        return line;
+    }
+    return NULL;
+#else
+    /* Linux/Unix: use getline */
     char* line = NULL;
     size_t len = 0;
     ssize_t read;
@@ -133,6 +155,7 @@ char* yort_input(void) {
     }
     
     return line;
+#endif
 }
 
 char* yort_input_prompt(const char* prompt) {
