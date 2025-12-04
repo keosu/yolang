@@ -31,6 +31,8 @@ private:
     void compilePrefixExpression(const PrefixExpression& expr);
     void compileInfixExpression(const InfixExpression& expr);
     void compileIfExpression(const IfExpression& expr);
+    void compileWhileExpression(const WhileExpression& expr);
+    void compileForExpression(const ForExpression& expr);
     void compileFunctionLiteral(const FunctionLiteral& expr);
     void compileCallExpression(const CallExpression& expr);
     void compileArrayLiteral(const ArrayLiteral& expr);

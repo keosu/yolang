@@ -1,0 +1,11 @@
+// Test to demonstrate function functionality
+print("Testing function functionality");
+
+let add = fn(x, y) {
+    return x + y;
+};
+
+let result = add(5, 7);
+print("Result of add(5, 7):", result);
+
+print("Function test completed");

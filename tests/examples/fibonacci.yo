@@ -1,0 +1,20 @@
+// Fibonacci sequence using while loop
+print("Fibonacci sequence (first 10 numbers):");
+
+let a = 0;
+let b = 1;
+let count = 0;
+
+print(a);
+print(b);
+
+while (count < 8) {
+    let next = a + b;
+    print(next);
+    let a = b;
+    let b = next;
+    let count = count + 1;
+}
+
+print("Done!");
+

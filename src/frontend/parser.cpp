@@ -1,4 +1,5 @@
 #include "parser.h"
+#include "logger.h"
 #include <iostream>
 
 Parser::Parser(Lexer lexer) : lexer(lexer) {
@@ -9,6 +10,39 @@ Parser::Parser(Lexer lexer) : lexer(lexer) {
 void Parser::nextToken() {
     currentToken = peekToken;
     peekToken = lexer.nextToken();
+}
+
+void Parser::reportError(const std::string& message) {
+    errorReporter.reportError(
+        YolangError(ErrorType::PARSER_ERROR, message, lexer.getLocation())
+    );
+    LOG_ERROR("Parser error at {}:{}: {}", lexer.getLine(), lexer.getColumn(), message);
+}
+
+void Parser::synchronize() {
+    // Skip tokens until we reach a statement boundary
+    nextToken();
+    
+    while (currentToken.type != Token::END_OF_FILE) {
+        if (peekToken.type == Token::SEMICOLON) {
+            nextToken();
+            return;
+        }
+        
+        switch (peekToken.type) {
+            case Token::LET:
+            case Token::IF:
+            case Token::WHILE:
+            case Token::FOR:
+            case Token::RETURN:
+            case Token::FUNCTION:
+                return;
+            default:
+                break;
+        }
+        
+        nextToken();
+    }
 }
 
 std::unique_ptr<Program> Parser::parseProgram() {
@@ -117,6 +151,12 @@ std::unique_ptr<Expression> Parser::parseExpression(Precedence precedence) {
             break;
         case Token::IF:
             left = parseIfExpression();
+            break;
+        case Token::WHILE:
+            left = parseWhileExpression();
+            break;
+        case Token::FOR:
+            left = parseForExpression();
             break;
         case Token::FUNCTION:
             left = parseFunctionLiteral();
@@ -232,6 +272,78 @@ std::unique_ptr<Expression> Parser::parseIfExpression() {
         
         expr->alternative = parseBlockStatement();
     }
+    
+    return expr;
+}
+
+std::unique_ptr<Expression> Parser::parseWhileExpression() {
+    auto expr = std::make_unique<WhileExpression>();
+    
+    if (!expectPeek(Token::LPAREN)) {
+        return nullptr;
+    }
+    
+    nextToken();
+    expr->condition = parseExpression(LOWEST);
+    
+    if (!expectPeek(Token::RPAREN)) {
+        return nullptr;
+    }
+    
+    if (!expectPeek(Token::LBRACE)) {
+        return nullptr;
+    }
+    
+    expr->body = parseBlockStatement();
+    
+    return expr;
+}
+
+std::unique_ptr<Expression> Parser::parseForExpression() {
+    auto expr = std::make_unique<ForExpression>();
+    
+    if (!expectPeek(Token::LPAREN)) {
+        return nullptr;
+    }
+    
+    // Parse initializer
+    nextToken();
+    if (currentToken.type != Token::SEMICOLON) {
+        expr->initializer = parseStatement();
+    }
+    
+    // Skip semicolon if we didn't parse a statement (since statement parsing consumes it)
+    if (currentToken.type == Token::SEMICOLON) {
+        nextToken();
+    }
+    
+    // Parse condition
+    if (currentToken.type != Token::SEMICOLON) {
+        expr->condition = parseExpression(LOWEST);
+    }
+    
+    if (!expectPeek(Token::SEMICOLON)) {
+        return nullptr;
+    }
+    
+    // Parse increment
+    // NOTE: This should be an expression, but the language needs assignment expressions
+    // For now, we support statements in the increment position (non-standard)
+    nextToken();
+    if (currentToken.type != Token::RPAREN) {
+        // Try to parse as expression first
+        expr->increment = parseExpression(LOWEST);
+    }
+    
+    if (!expectPeek(Token::RPAREN)) {
+        return nullptr;
+    }
+    
+    if (!expectPeek(Token::LBRACE)) {
+        return nullptr;
+    }
+    
+    expr->body = parseBlockStatement();
     
     return expr;
 }
@@ -395,6 +507,7 @@ bool Parser::expectPeek(Token::Type type) {
         nextToken();
         return true;
     } else {
+        reportError("Expected " + tokenToString(type) + ", got " + tokenToString(peekToken.type));
         return false;
     }
 }

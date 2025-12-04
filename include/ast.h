@@ -160,6 +160,60 @@ public:
     }
 };
 
+class WhileExpression : public Expression {
+public:
+    ExpressionPtr condition;
+    StatementPtr body;
+
+    std::string tokenLiteral() const override {
+        return "while";
+    }
+
+    std::string toString() const override {
+        std::string result = "while";
+        if (condition) {
+            result += condition->toString();
+        }
+        result += " ";
+        if (body) {
+            result += body->toString();
+        }
+        return result;
+    }
+};
+
+class ForExpression : public Expression {
+public:
+    StatementPtr initializer;
+    ExpressionPtr condition;
+    ExpressionPtr increment;
+    StatementPtr body;
+
+    std::string tokenLiteral() const override {
+        return "for";
+    }
+
+    std::string toString() const override {
+        std::string result = "for(";
+        if (initializer) {
+            result += initializer->toString();
+        }
+        result += " ";
+        if (condition) {
+            result += condition->toString();
+        }
+        result += "; ";
+        if (increment) {
+            result += increment->toString();
+        }
+        result += ") ";
+        if (body) {
+            result += body->toString();
+        }
+        return result;
+    }
+};
+
 class FunctionLiteral : public Expression {
 public:
     std::vector<std::string> parameters;

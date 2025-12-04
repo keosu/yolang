@@ -1,0 +1,9 @@
+// Very simple nested test
+let i = 0;
+while (i < 2) {
+    print("i is:", i);
+    let i = i + 1;
+    print("i after increment:", i);
+}
+print("Done, final i:", i);
+

@@ -58,7 +58,31 @@ std::unique_ptr<Object> VM::run() {
                     if (constIndex >= constants.size()) {
                         return std::make_unique<Error>("constant index out of bounds");
                     }
-                    push(std::move(constants[constIndex]));
+                    // Create a copy of the constant
+                    if (constants[constIndex]) {
+                        switch (constants[constIndex]->type()) {
+                            case INTEGER_OBJ: {
+                                Integer* intObj = static_cast<Integer*>(constants[constIndex].get());
+                                push(std::make_unique<Integer>(intObj->value));
+                                break;
+                            }
+                            case STRING_OBJ: {
+                                String* strObj = static_cast<String*>(constants[constIndex].get());
+                                push(std::make_unique<String>(strObj->value));
+                                break;
+                            }
+                            case BOOLEAN_OBJ: {
+                                Boolean* boolObj = static_cast<Boolean*>(constants[constIndex].get());
+                                push(std::make_unique<Boolean>(boolObj->value));
+                                break;
+                            }
+                            default:
+                                push(std::make_unique<Null>());
+                                break;
+                        }
+                    } else {
+                        push(std::make_unique<Null>());
+                    }
                 }
                 break;
                 

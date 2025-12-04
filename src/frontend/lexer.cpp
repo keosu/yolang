@@ -1,7 +1,10 @@
 #include "lexer.h"
+#include "logger.h"
 #include <iostream>
 
-Lexer::Lexer(const std::string& input) : input(input), position(0), readPosition(0), ch(0) {
+Lexer::Lexer(const std::string& input, const std::string& filename, ErrorReporter* reporter) 
+    : input(input), position(0), readPosition(0), ch(0), 
+      line(1), column(0), filename(filename), errorReporter(reporter) {
     readChar();
 }
 
@@ -10,9 +13,25 @@ void Lexer::readChar() {
         ch = 0; // EOF
     } else {
         ch = input[readPosition];
+        if (ch == '\n') {
+            line++;
+            column = 0;
+        } else {
+            column++;
+        }
     }
     position = readPosition;
     readPosition++;
+}
+
+void Lexer::reportError(const std::string& message) {
+    if (errorReporter) {
+        errorReporter->reportError(
+            YolangError(ErrorType::LEXER_ERROR, message, getLocation())
+        );
+    } else {
+        LOG_ERROR("Lexer error at {}:{}: {}", line, column, message);
+    }
 }
 
 Token Lexer::nextToken() {
@@ -130,6 +149,7 @@ Token Lexer::nextToken() {
             } else {
                 token.type = Token::ILLEGAL;
                 token.literal = std::string(1, ch);
+                reportError("Unexpected character: " + token.literal);
             }
     }
     
@@ -191,15 +211,33 @@ std::string Lexer::readNumber() {
 }
 
 Token Lexer::lexString() {
-    size_t pos = position + 1; // Skip the opening quote
-    readChar(); // consume opening quote
+    std::string value;
+    readChar(); // Skip opening quote
     
     while (ch != '"' && ch != 0) {
+        if (ch == '\\') {
+            readChar();
+            switch (ch) {
+                case 'n': value += '\n'; break;
+                case 't': value += '\t'; break;
+                case 'r': value += '\r'; break;
+                case '\\': value += '\\'; break;
+                case '"': value += '"'; break;
+                default:
+                    reportError("Unknown escape sequence: \\" + std::string(1, ch));
+                    value += ch;
+            }
+        } else {
+            value += ch;
+        }
         readChar();
     }
     
-    std::string str = input.substr(pos, position - pos);
-    readChar(); // consume closing quote
+    if (ch == 0) {
+        reportError("Unterminated string literal");
+    }
     
-    return {Token::STRING, str};
+    readChar(); // Skip closing quote
+    
+    return Token{Token::STRING, value};
 }

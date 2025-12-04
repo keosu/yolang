@@ -84,6 +84,10 @@ void Compiler::compileExpression(const Expression& expression) {
         compileInfixExpression(*infixExpr);
     } else if (const IfExpression* ifExpr = dynamic_cast<const IfExpression*>(&expression)) {
         compileIfExpression(*ifExpr);
+    } else if (const WhileExpression* whileExpr = dynamic_cast<const WhileExpression*>(&expression)) {
+        compileWhileExpression(*whileExpr);
+    } else if (const ForExpression* forExpr = dynamic_cast<const ForExpression*>(&expression)) {
+        compileForExpression(*forExpr);
     } else if (const FunctionLiteral* funcLit = dynamic_cast<const FunctionLiteral*>(&expression)) {
         compileFunctionLiteral(*funcLit);
     } else if (const CallExpression* callExpr = dynamic_cast<const CallExpression*>(&expression)) {
@@ -274,6 +278,75 @@ void Compiler::compileIfExpression(const IfExpression& expr) {
     // Update jump instruction to jump to the end
     instructions[jumpPos + 1] = static_cast<uint8_t>(afterAlternativePos >> 8);
     instructions[jumpPos + 2] = static_cast<uint8_t>(afterAlternativePos);
+}
+
+void Compiler::compileWhileExpression(const WhileExpression& expr) {
+    // Record the position before the condition for looping back
+    size_t loopStart = instructions.size();
+    
+    // Compile condition
+    if (expr.condition) {
+        compileExpression(*expr.condition);
+    } else {
+        emit(OpNull);
+    }
+    
+    // Emit jump-if-falsy instruction with placeholder offset
+    size_t jumpNotTruthyPos = emit(OpJumpNotTruthy, {0});
+    
+    // Compile body
+    if (expr.body) {
+        compileStatement(*expr.body);
+    }
+    
+    // Jump back to the start of the loop
+    emit(OpJump, {static_cast<uint16_t>(loopStart)});
+    
+    // Calculate offset for the jump-if-falsy instruction (exit loop)
+    size_t afterLoopPos = instructions.size();
+    instructions[jumpNotTruthyPos + 1] = static_cast<uint8_t>(afterLoopPos >> 8);
+    instructions[jumpNotTruthyPos + 2] = static_cast<uint8_t>(afterLoopPos);
+}
+
+void Compiler::compileForExpression(const ForExpression& expr) {
+    // Compile initializer
+    if (expr.initializer) {
+        compileStatement(*expr.initializer);
+    }
+    
+    // Record the position before the condition for looping back
+    size_t loopStart = instructions.size();
+    
+    // Compile condition
+    if (expr.condition) {
+        compileExpression(*expr.condition);
+    } else {
+        // If no condition, default to true (infinite loop)
+        emit(OpTrue);
+    }
+    
+    // Emit jump-if-falsy instruction with placeholder offset
+    size_t jumpNotTruthyPos = emit(OpJumpNotTruthy, {0});
+    
+    // Compile body
+    if (expr.body) {
+        compileStatement(*expr.body);
+    }
+    
+    // Compile increment
+    if (expr.increment) {
+        compileExpression(*expr.increment);
+        // Pop the result of increment expression since we don't need it
+        emit(OpPop);
+    }
+    
+    // Jump back to the start of the loop (condition check)
+    emit(OpJump, {static_cast<uint16_t>(loopStart)});
+    
+    // Calculate offset for the jump-if-falsy instruction (exit loop)
+    size_t afterLoopPos = instructions.size();
+    instructions[jumpNotTruthyPos + 1] = static_cast<uint8_t>(afterLoopPos >> 8);
+    instructions[jumpNotTruthyPos + 2] = static_cast<uint8_t>(afterLoopPos);
 }
 
 void Compiler::compileFunctionLiteral(const FunctionLiteral& expr) {

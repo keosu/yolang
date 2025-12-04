@@ -3,6 +3,7 @@
 
 #include "lexer.h"
 #include "ast.h"
+#include "errors.h"
 #include <memory>
 #include <unordered_map>
 
@@ -21,6 +22,7 @@ private:
     Lexer lexer;
     Token currentToken;
     Token peekToken;
+    ErrorReporter errorReporter;
     
     std::unordered_map<Token::Type, Precedence> precedences = {
         {Token::EQ, EQUALS},
@@ -40,6 +42,8 @@ private:
     bool expectPeek(Token::Type type);
     Precedence peekPrecedence();
     Precedence currentPrecedence();
+    void reportError(const std::string& message);
+    void synchronize();
     
     // Parsing functions
     std::unique_ptr<Statement> parseStatement();
@@ -58,6 +62,8 @@ private:
     std::unique_ptr<Expression> parseInfixExpression(std::unique_ptr<Expression> left);
     std::unique_ptr<Expression> parseGroupedExpression();
     std::unique_ptr<Expression> parseIfExpression();
+    std::unique_ptr<Expression> parseWhileExpression();
+    std::unique_ptr<Expression> parseForExpression();
     std::unique_ptr<Expression> parseFunctionLiteral();
     std::unique_ptr<Expression> parseCallExpression(std::unique_ptr<Expression> function);
     std::unique_ptr<Expression> parseArrayLiteral();
@@ -67,6 +73,8 @@ public:
     Parser(Lexer lexer);
     
     std::unique_ptr<Program> parseProgram();
+    const ErrorReporter& getErrorReporter() const { return errorReporter; }
+    bool hasErrors() const { return errorReporter.hasErrors(); }
 };
 
 #endif // PARSER_H

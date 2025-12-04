@@ -1,0 +1,16 @@
+// Test to demonstrate control flow functionality
+print("Testing control flow");
+
+let i = 0;
+while (i < 3) {
+    print("While loop iteration:", i);
+    i = i + 1;
+}
+
+if (i == 3) {
+    print("If statement: i equals 3");
+} else {
+    print("If statement: i does not equal 3");
+}
+
+print("Control flow test completed");

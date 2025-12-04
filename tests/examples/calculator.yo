@@ -1,0 +1,9 @@
+// Simple calculator example
+let a = 10;
+let b = 5;
+
+print(a + b);  // 15
+print(a - b);  // 5
+print(a * b);  // 50
+print(a / b);  // 2
+

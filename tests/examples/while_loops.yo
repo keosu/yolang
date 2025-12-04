@@ -1,0 +1,12 @@
+// Verified while loop test (using let for assignments)
+print("Testing while loop with let statements");
+
+let counter = 0;
+while (counter < 5) {
+    print("Counter:", counter);
+    let counter = counter + 1;
+}
+
+print("Final counter value:", counter);
+print("Test completed!");
+
