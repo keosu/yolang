@@ -1,0 +1,20 @@
+// Array demonstration
+print("=== Array Demo ===");
+
+// Create arrays
+let numbers = [1, 2, 3, 4, 5];
+print("Numbers:", numbers);
+
+let mixed = [1, "hello", true, 42];
+print("Mixed types:", mixed);
+
+let empty = [];
+print("Empty array:", empty);
+
+// Nested arrays
+let matrix = [[1, 2], [3, 4], [5, 6]];
+print("Matrix:", matrix);
+
+print("=== Array Demo Complete ===");
+
+

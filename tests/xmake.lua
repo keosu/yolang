@@ -67,6 +67,18 @@ target("unit_tests")
         pass_outputs = ".*All tests passed.*"
     })
     
+    add_tests("stdlib", {
+        run_timeout = 5000,
+        runargs = {"[stdlib]"},
+        pass_outputs = ".*All tests passed.*"
+    })
+    
+    add_tests("datastructures", {
+        run_timeout = 5000,
+        runargs = {"[datastructures]"},
+        pass_outputs = ".*All tests passed.*"
+    })
+    
     after_build(function (target)
         print("Unit tests built: " .. target:targetfile())
     end)

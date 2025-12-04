@@ -54,6 +54,7 @@ public:
     llvm::Value* generatePrefixExpression(const PrefixExpression& expr);
     llvm::Value* generateInfixExpression(const InfixExpression& expr);
     llvm::Value* generateIfExpression(const IfExpression& expr);
+    llvm::Value* generateWhileExpression(const WhileExpression& expr);
     llvm::Value* generateFunctionLiteral(const FunctionLiteral& expr);
     llvm::Value* generateCallExpression(const CallExpression& expr);
 #else
@@ -65,6 +66,7 @@ public:
     void* generatePrefixExpression(const PrefixExpression& expr);
     void* generateInfixExpression(const InfixExpression& expr);
     void* generateIfExpression(const IfExpression& expr);
+    void* generateWhileExpression(const WhileExpression& expr);
     void* generateFunctionLiteral(const FunctionLiteral& expr);
     void* generateCallExpression(const CallExpression& expr);
 #endif

@@ -87,10 +87,8 @@ int main(int argc, char* argv[]) {
     // Execute with VM
     std::cout << "\nExecuting bytecode:" << std::endl;
     VM vm(bytecode, constants);
-    auto result = vm.run();
-    if (result) {
-        std::cout << "Final result: " << result->inspect() << std::endl;
-    }
+    
+    vm.run();
     
     std::cout << "\nExecution completed!" << std::endl;
     

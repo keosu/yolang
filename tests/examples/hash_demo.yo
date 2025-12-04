@@ -1,0 +1,22 @@
+// Hash (dictionary) demonstration
+print("=== Hash/Dictionary Demo ===");
+
+// Create a hash
+let person = {"name": "Alice", "age": 30, "city": "Beijing"};
+print("Person:", person);
+
+// Empty hash
+let empty_dict = {};
+print("Empty dict:", empty_dict);
+
+// Hash with different value types
+let config = {"debug": true, "port": 8080, "host": "localhost"};
+print("Config:", config);
+
+// Nested structures
+let data = {"users": [1, 2, 3], "admin": "root"};
+print("Data:", data);
+
+print("=== Hash Demo Complete ===");
+
+

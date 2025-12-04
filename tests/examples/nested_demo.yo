@@ -1,0 +1,38 @@
+// Nested data structures demonstration
+print("=== Nested Structures Demo ===");
+print();
+
+// Nested arrays
+print("1. Nested Arrays:");
+let matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+print("Matrix:", matrix);
+
+let deep_array = [[[1]], [[2]], [[3]]];
+print("Deep array:", deep_array);
+print();
+
+// Nested dictionaries
+print("2. Nested Dictionaries:");
+let person = {
+    "name": "Alice",
+    "address": {"city": "Beijing", "zip": "100000"},
+    "contact": {"email": "alice@example.com", "phone": "123456"}
+};
+print("Person:", person);
+print();
+
+// Mixed nesting
+print("3. Mixed Nested Structures:");
+let data = {
+    "users": ["Alice", "Bob", "Charlie"],
+    "scores": [95, 88, 92],
+    "config": {"debug": true, "version": 1}
+};
+print("Data:", data);
+print();
+
+print("=== Demo Complete ===");
+print("Note: Full nesting support in interpreter (yointerp)");
+print("Compiler (yolang) returns placeholder values for arrays/hashes");
+
+

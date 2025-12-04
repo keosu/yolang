@@ -1,0 +1,25 @@
+// LLVM Compiler Array/Hash Support Demo
+// Note: Only LITERAL printing works, not variables
+
+print("=== LLVM Compiler Support Demo ===");
+print();
+
+// ✅ WORKS: Direct literal printing
+print("1. Direct Literal Printing (Supported):");
+print("Array:", [1, 2, 3, 4, 5]);
+print("Hash:", {"name": "Bob", "score": 95, "pass": true});
+print("Mixed:", [10, 20], {"x": 100, "y": 200});
+print();
+
+// ⚠️  LIMITED: Variable printing shows placeholder
+print("2. Variable Printing (Shows placeholder 0):");
+let arr = [100, 200, 300];
+let dict = {"city": "Beijing", "code": 100000};
+print("Array variable:", arr);
+print("Hash variable:", dict);
+print();
+
+print("=== Demo Complete ===");
+print("For full array/hash support, use: ./bin/yointerp");
+
+

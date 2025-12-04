@@ -26,6 +26,7 @@ private:
     void push(std::unique_ptr<Object> obj);
     uint16_t readUint16();
     uint8_t readUint8();
+    std::unique_ptr<Object> deepCopyObject(const Object* obj);
 
 public:
     VM(const std::vector<uint8_t>& bytecode, const std::vector<std::unique_ptr<Object>>& constants);

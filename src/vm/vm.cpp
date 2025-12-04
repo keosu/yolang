@@ -319,27 +319,8 @@ std::unique_ptr<Object> VM::run() {
                 {
                     uint16_t globalIndex = readUint16();
                     if (globalIndex < globals.size() && globals[globalIndex]) {
-                        // Create a copy of the object
-                        switch (globals[globalIndex]->type()) {
-                            case INTEGER_OBJ: {
-                                Integer* intObj = static_cast<Integer*>(globals[globalIndex].get());
-                                push(std::make_unique<Integer>(intObj->value));
-                                break;
-                            }
-                            case STRING_OBJ: {
-                                String* strObj = static_cast<String*>(globals[globalIndex].get());
-                                push(std::make_unique<String>(strObj->value));
-                                break;
-                            }
-                            case BOOLEAN_OBJ: {
-                                Boolean* boolObj = static_cast<Boolean*>(globals[globalIndex].get());
-                                push(std::make_unique<Boolean>(boolObj->value));
-                                break;
-                            }
-                            default:
-                                push(std::make_unique<Null>());
-                                break;
-                        }
+                        // Use deep copy for all types (including nested structures)
+                        push(deepCopyObject(globals[globalIndex].get()));
                     } else {
                         push(std::make_unique<Null>());
                     }
@@ -383,17 +364,31 @@ std::unique_ptr<Object> VM::run() {
             case OpCall:
                 {
                     uint16_t numArgs = readUint16();
-                    // Collect arguments
+                    // Collect arguments - we need to copy them, not move them
+                    // because the standard library expects to read from them
                     std::vector<std::unique_ptr<Object>> args;
                     if (sp >= numArgs + 1) {  // +1 for the function itself
-                        // Pop the arguments first
+                        // Collect references to arguments without popping yet
+                        std::vector<Object*> argRefs;
                         for (uint16_t i = 0; i < numArgs; ++i) {
-                            args.push_back(pop());
+                            if (sp > i + 1) {
+                                argRefs.push_back(stack[sp - i - 1].get());
+                            }
                         }
-                        // Reverse the order since we popped from the stack
-                        std::reverse(args.begin(), args.end());
+                        // Reverse to get correct order
+                        std::reverse(argRefs.begin(), argRefs.end());
                         
-                        // Pop the function last
+                        // Create deep copies of the arguments (supports nested structures)
+                        for (auto* argRef : argRefs) {
+                            args.push_back(deepCopyObject(argRef));
+                        }
+                        
+                        // Now pop the arguments
+                        for (uint16_t i = 0; i < numArgs; ++i) {
+                            pop();
+                        }
+                        
+                        // Pop the function
                         auto functionObj = pop();
                         
                         // Check if it's a built-in function
@@ -465,4 +460,46 @@ uint16_t VM::readUint16() {
 
 uint8_t VM::readUint8() {
     return bytecode[ip++];
+}
+
+// Deep copy an object recursively
+std::unique_ptr<Object> VM::deepCopyObject(const Object* obj) {
+    if (!obj) {
+        return std::make_unique<Null>();
+    }
+    
+    switch (obj->type()) {
+        case INTEGER_OBJ:
+            return std::make_unique<Integer>(static_cast<const Integer*>(obj)->value);
+            
+        case STRING_OBJ:
+            return std::make_unique<String>(static_cast<const String*>(obj)->value);
+            
+        case BOOLEAN_OBJ:
+            return std::make_unique<Boolean>(static_cast<const Boolean*>(obj)->value);
+            
+        case ARRAY_OBJ: {
+            auto arr = std::make_unique<Array>();
+            const Array* srcArray = static_cast<const Array*>(obj);
+            for (const auto& elem : srcArray->elements) {
+                arr->elements.push_back(deepCopyObject(elem.get())); // Recursive!
+            }
+            return arr;
+        }
+        
+        case HASH_OBJ: {
+            auto hash = std::make_unique<Hash>();
+            const Hash* srcHash = static_cast<const Hash*>(obj);
+            for (const auto& pair : srcHash->pairs) {
+                hash->pairs[pair.first] = deepCopyObject(pair.second.get()); // Recursive!
+            }
+            return hash;
+        }
+        
+        case NULL_OBJ:
+            return std::make_unique<Null>();
+            
+        default:
+            return std::make_unique<Null>();
+    }
 }

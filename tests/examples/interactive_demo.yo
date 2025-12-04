@@ -1,0 +1,20 @@
+// Interactive demo program
+print("=== Yolang Interactive Demo ===");
+
+let name = input("What is your name? ");
+print("Nice to meet you, ", name, "!");
+
+let age = input("How old are you? ");
+print("So you are ", age, " years old.");
+
+let color = input("What's your favorite color? ");
+print(name, "'s favorite color is ", color, ".");
+
+print("Let's do some math!");
+let num1 = input("Enter first number: ");
+let num2 = input("Enter second number: ");
+print("You entered: ", num1, " and ", num2);
+
+print("=== Demo Complete ===");
+print("Thank you for trying Yolang!");
+

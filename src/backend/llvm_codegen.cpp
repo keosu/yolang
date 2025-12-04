@@ -137,12 +137,23 @@ llvm::Value* LLVMCodeGenerator::generateExpression(const Expression& expression)
     } else if (const IfExpression* ifExpr = dynamic_cast<const IfExpression*>(&expression)) {
         // std::cerr << "Processing IfExpression" << std::endl;
         return generateIfExpression(*ifExpr);
+    } else if (const WhileExpression* whileExpr = dynamic_cast<const WhileExpression*>(&expression)) {
+        // std::cerr << "Processing WhileExpression" << std::endl;
+        return generateWhileExpression(*whileExpr);
     } else if (const FunctionLiteral* funcLit = dynamic_cast<const FunctionLiteral*>(&expression)) {
         // std::cerr << "Processing FunctionLiteral" << std::endl;
         return generateFunctionLiteral(*funcLit);
     } else if (const CallExpression* callExpr = dynamic_cast<const CallExpression*>(&expression)) {
         // std::cerr << "Processing CallExpression" << std::endl;
         return generateCallExpression(*callExpr);
+    } else if (const ArrayLiteral* arrayLit = dynamic_cast<const ArrayLiteral*>(&expression)) {
+        // Arrays are complex structures - for now return a placeholder
+        // TODO: Implement proper array support with dynamic allocation
+        return llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
+    } else if (const HashLiteral* hashLit = dynamic_cast<const HashLiteral*>(&expression)) {
+        // Hashes are complex structures - for now return a placeholder
+        // TODO: Implement proper hash/map support
+        return llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
     }
     
     return nullptr;
@@ -161,10 +172,23 @@ void LLVMCodeGenerator::generateLetStatement(const LetStatement& stmt) {
         value = generateExpression(*stmt.value);
     }
     
-    // Store the variable in our symbol table
-    if (value) {
-        namedValues[stmt.name] = value;
+    if (!value) {
+        return;
     }
+    
+    // Check if variable already exists (update) or create new
+    llvm::Value* varAlloca = namedValues[stmt.name];
+    
+    if (!varAlloca) {
+        // Create a new alloca for this variable
+        llvm::Function* theFunction = builder->GetInsertBlock()->getParent();
+        llvm::IRBuilder<> tmpBuilder(&theFunction->getEntryBlock(), theFunction->getEntryBlock().begin());
+        varAlloca = tmpBuilder.CreateAlloca(value->getType(), nullptr, stmt.name);
+        namedValues[stmt.name] = varAlloca;
+    }
+    
+    // Store the value
+    builder->CreateStore(value, varAlloca);
 #endif
 }
 
@@ -191,12 +215,19 @@ void LLVMCodeGenerator::generateBlockStatement(const BlockStatement& stmt) {
 #ifdef HAS_LLVM
 llvm::Value* LLVMCodeGenerator::generateIdentifier(const Identifier& expr) {
     // Look up the variable in our symbol table
-    llvm::Value* val = namedValues[expr.value];
-    if (!val) {
+    llvm::Value* varAlloca = namedValues[expr.value];
+    if (!varAlloca) {
         // Create a dummy value if not found
         return llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
     }
-    return val;
+    
+    // Load the value from the alloca
+    // For LLVM opaque pointers, we need to specify the type explicitly
+    if (auto* allocaInst = llvm::dyn_cast<llvm::AllocaInst>(varAlloca)) {
+        return builder->CreateLoad(allocaInst->getAllocatedType(), varAlloca, expr.value);
+    }
+    // Fallback: try to load as int32
+    return builder->CreateLoad(llvm::Type::getInt32Ty(context), varAlloca, expr.value);
 }
 #else
 void* LLVMCodeGenerator::generateIdentifier(const Identifier& expr) {
@@ -387,6 +418,66 @@ void* LLVMCodeGenerator::generateIfExpression(const IfExpression& expr) {
 #endif
 
 #ifdef HAS_LLVM
+llvm::Value* LLVMCodeGenerator::generateWhileExpression(const WhileExpression& expr) {
+    // Get the current function
+    llvm::Function* theFunction = builder->GetInsertBlock()->getParent();
+    
+    // Create blocks for the while loop
+    llvm::BasicBlock* condBB = llvm::BasicBlock::Create(context, "while_cond", theFunction);
+    llvm::BasicBlock* bodyBB = llvm::BasicBlock::Create(context, "while_body");
+    llvm::BasicBlock* afterBB = llvm::BasicBlock::Create(context, "while_end");
+    
+    // Jump to condition check
+    builder->CreateBr(condBB);
+    
+    // Emit condition block
+    builder->SetInsertPoint(condBB);
+    llvm::Value* condValue = nullptr;
+    if (expr.condition) {
+        condValue = generateExpression(*expr.condition);
+    }
+    
+    if (!condValue) {
+        // If no condition, treat as false (don't enter loop)
+        builder->CreateBr(afterBB);
+    } else {
+        // Convert condition to boolean if needed
+        if (condValue->getType() != llvm::Type::getInt1Ty(context)) {
+            condValue = builder->CreateICmpNE(
+                condValue,
+                llvm::ConstantInt::get(condValue->getType(), 0),
+                "whilecond"
+            );
+        }
+        
+        // Branch based on condition
+        builder->CreateCondBr(condValue, bodyBB, afterBB);
+    }
+    
+    // Emit body block
+    theFunction->insert(theFunction->end(), bodyBB);
+    builder->SetInsertPoint(bodyBB);
+    
+    if (expr.body) {
+        generateStatement(*expr.body);
+    }
+    
+    // Jump back to condition
+    builder->CreateBr(condBB);
+    
+    // Emit after block
+    theFunction->insert(theFunction->end(), afterBB);
+    builder->SetInsertPoint(afterBB);
+    
+    return llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
+}
+#else
+void* LLVMCodeGenerator::generateWhileExpression(const WhileExpression& expr) {
+    return nullptr;
+}
+#endif
+
+#ifdef HAS_LLVM
 llvm::Value* LLVMCodeGenerator::generateFunctionLiteral(const FunctionLiteral& expr) {
     // Process the function body
     if (expr.body) {
@@ -405,7 +496,117 @@ llvm::Value* LLVMCodeGenerator::generateCallExpression(const CallExpression& exp
     // Handle built-in functions like print
     if (const Identifier* ident = dynamic_cast<const Identifier*>(expr.function.get())) {
         if (ident->value == "print") {
-            // Create format string based on number of arguments
+            // Check if we have array/hash literals that need special handling
+            std::vector<std::string> literalStrings;
+            bool hasComplexLiterals = false;
+            
+            for (const auto& arg : expr.arguments) {
+                if (dynamic_cast<const ArrayLiteral*>(arg.get()) || 
+                    dynamic_cast<const HashLiteral*>(arg.get())) {
+                    hasComplexLiterals = true;
+                    break;
+                }
+            }
+            
+            // If we have complex literals, generate them as compile-time strings
+            if (hasComplexLiterals) {
+                // Build output string with inline literal representations
+                std::string fullOutput = "";
+                std::vector<llvm::Value*> dynamicValues;
+                
+                for (const auto& arg : expr.arguments) {
+                    if (const ArrayLiteral* arrLit = dynamic_cast<const ArrayLiteral*>(arg.get())) {
+                        std::string arrStr = "[";
+                        for (size_t i = 0; i < arrLit->elements.size(); ++i) {
+                            if (i > 0) arrStr += ", ";
+                            if (const IntegerLiteral* intLit = dynamic_cast<const IntegerLiteral*>(arrLit->elements[i].get())) {
+                                arrStr += std::to_string(intLit->value);
+                            } else if (const StringLiteral* strLit = dynamic_cast<const StringLiteral*>(arrLit->elements[i].get())) {
+                                arrStr += strLit->value;
+                            } else if (const BooleanLiteral* boolLit = dynamic_cast<const BooleanLiteral*>(arrLit->elements[i].get())) {
+                                arrStr += boolLit->value ? "true" : "false";
+                            } else {
+                                arrStr += "..."; // nested or complex
+                            }
+                        }
+                        arrStr += "]";
+                        fullOutput += arrStr + " ";
+                    } else if (const HashLiteral* hashLit = dynamic_cast<const HashLiteral*>(arg.get())) {
+                        std::string hashStr = "{";
+                        size_t pairIdx = 0;
+                        for (const auto& pair : hashLit->pairs) {
+                            if (pairIdx > 0) hashStr += ", ";
+                            if (const StringLiteral* keyLit = dynamic_cast<const StringLiteral*>(pair.first.get())) {
+                                hashStr += keyLit->value + ": ";
+                            }
+                            if (const IntegerLiteral* valLit = dynamic_cast<const IntegerLiteral*>(pair.second.get())) {
+                                hashStr += std::to_string(valLit->value);
+                            } else if (const StringLiteral* valLit = dynamic_cast<const StringLiteral*>(pair.second.get())) {
+                                hashStr += valLit->value;
+                            } else if (const BooleanLiteral* valLit = dynamic_cast<const BooleanLiteral*>(pair.second.get())) {
+                                hashStr += valLit->value ? "true" : "false";
+                            } else {
+                                hashStr += "..."; // nested or complex
+                            }
+                            pairIdx++;
+                        }
+                        hashStr += "}";
+                        fullOutput += hashStr + " ";
+                    } else if (const StringLiteral* strLit = dynamic_cast<const StringLiteral*>(arg.get())) {
+                        fullOutput += strLit->value + " ";
+                    } else if (const IntegerLiteral* intLit = dynamic_cast<const IntegerLiteral*>(arg.get())) {
+                        fullOutput += std::to_string(intLit->value) + " ";
+                    } else if (const BooleanLiteral* boolLit = dynamic_cast<const BooleanLiteral*>(arg.get())) {
+                        fullOutput += (boolLit->value ? "true" : "false") + std::string(" ");
+                    } else {
+                        // Dynamic value (identifier, expression, etc.)
+                        fullOutput += "%d ";
+                        llvm::Value* argValue = generateExpression(*arg);
+                        if (argValue) {
+                            dynamicValues.push_back(argValue);
+                        }
+                    }
+                }
+                fullOutput += "\n";
+                
+                // Create string constant
+                llvm::Constant* outputStr = llvm::ConstantDataArray::getString(context, fullOutput, true);
+                llvm::GlobalVariable* gvar = new llvm::GlobalVariable(
+                    *module,
+                    outputStr->getType(),
+                    true,
+                    llvm::GlobalValue::PrivateLinkage,
+                    outputStr,
+                    ".str.complex_print"
+                );
+                
+                llvm::Value* zero = llvm::ConstantInt::get(llvm::Type::getInt32Ty(context), 0);
+                std::vector<llvm::Value*> indices = {zero, zero};
+                llvm::Value* strPtr = builder->CreateInBoundsGEP(outputStr->getType(), gvar, indices, "strptr");
+                
+                // Get printf
+                llvm::Function* printfFunc = module->getFunction("printf");
+                if (!printfFunc) {
+                    std::vector<llvm::Type*> printfArgTypes;
+                    printfArgTypes.push_back(llvm::PointerType::get(llvm::Type::getInt8Ty(context), 0));
+                    llvm::FunctionType* printfType = llvm::FunctionType::get(
+                        llvm::Type::getInt32Ty(context), printfArgTypes, true);
+                    printfFunc = llvm::Function::Create(
+                        printfType, llvm::Function::ExternalLinkage, "printf", module.get());
+                }
+                
+                std::vector<llvm::Value*> printfArgs;
+                printfArgs.push_back(strPtr);
+                
+                // Add dynamic values that were collected
+                for (auto* dynVal : dynamicValues) {
+                    printfArgs.push_back(dynVal);
+                }
+                
+                return builder->CreateCall(printfFunc, printfArgs, "calltmp");
+            }
+            
+            // Original code for simple cases
             std::string formatStrValue = "";
             for (size_t i = 0; i < expr.arguments.size(); ++i) {
                 if (dynamic_cast<const StringLiteral*>(expr.arguments[i].get())) {

@@ -159,9 +159,10 @@ void Compiler::compileBlockStatement(const BlockStatement& stmt) {
 
 void Compiler::compileIdentifier(const Identifier& expr) {
     // Check if it's a built-in function
-    if (expr.value == "print") {
+    if (expr.value == "print" || expr.value == "input" || expr.value == "len" || 
+        expr.value == "first" || expr.value == "rest" || expr.value == "push") {
         // For built-in functions, we put the function name as a string constant
-        auto funcName = std::make_unique<String>("print");
+        auto funcName = std::make_unique<String>(expr.value);
         size_t constIndex = addConstant(std::move(funcName));
         emit(OpConstant, {static_cast<uint16_t>(constIndex)});
     } else {

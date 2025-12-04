@@ -447,17 +447,23 @@ std::unique_ptr<Expression> Parser::parseArrayLiteral() {
         return expr;
     }
     
+    // Parse first element
     expr->elements.push_back(parseExpression(LOWEST));
     
+    // Parse remaining elements
     while (peekToken.type == Token::COMMA) {
         nextToken(); // consume comma
-        nextToken(); // consume element
+        nextToken(); // move to next element
         expr->elements.push_back(parseExpression(LOWEST));
     }
     
-    if (currentToken.type != Token::RBRACKET) {
+    // Expect closing bracket
+    if (peekToken.type != Token::RBRACKET) {
+        reportError("Expected ] after array elements, got " + peekToken.literal);
         return nullptr;
     }
+    
+    nextToken(); // consume ]
     
     return expr;
 }
@@ -472,6 +478,7 @@ std::unique_ptr<Expression> Parser::parseHashLiteral() {
         return expr;
     }
     
+    // Parse first pair
     auto key = parseExpression(LOWEST);
     if (!expectPeek(Token::COLON)) {
         return nullptr;
@@ -481,9 +488,10 @@ std::unique_ptr<Expression> Parser::parseHashLiteral() {
     auto value = parseExpression(LOWEST);
     expr->pairs.push_back(std::make_pair(std::move(key), std::move(value)));
     
+    // Parse remaining pairs
     while (peekToken.type == Token::COMMA) {
         nextToken(); // consume comma
-        nextToken(); // consume key
+        nextToken(); // move to next key
         
         auto key = parseExpression(LOWEST);
         if (!expectPeek(Token::COLON)) {
@@ -495,9 +503,13 @@ std::unique_ptr<Expression> Parser::parseHashLiteral() {
         expr->pairs.push_back(std::make_pair(std::move(key), std::move(value)));
     }
     
-    if (currentToken.type != Token::RBRACE) {
+    // Expect closing brace
+    if (peekToken.type != Token::RBRACE) {
+        reportError("Expected } after hash pairs, got " + peekToken.literal);
         return nullptr;
     }
+    
+    nextToken(); // consume }
     
     return expr;
 }

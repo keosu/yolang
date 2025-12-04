@@ -18,6 +18,8 @@ Yolang is a simple programming language with C-like syntax. Here are the main sy
 - String literals: `"hello"`, `"world"`
 - Boolean literals: `true`, `false`
 - Null value: `null`
+- **Array literals**: `[1, 2, 3]`, `["a", "b", "c"]`, `[]`
+- **Hash literals (dictionaries)**: `{"key": "value", "age": 30}`, `{}`
 
 ### 1.4 Expressions
 - Arithmetic expressions: `+`, `-`, `*`, `/`
@@ -35,11 +37,58 @@ Yolang is a simple programming language with C-like syntax. Here are the main sy
   }
   ```
 
-### 1.6 Functions
-- Built-in functions: `print(...)`
+### 1.6 Data Structures
+
+#### Arrays
+Arrays are ordered collections of values:
+```yo
+// Create arrays
+let numbers = [1, 2, 3, 4, 5];
+let mixed = [1, "hello", true];
+let empty = [];
+
+// Arrays can contain any type
+let nested = [[1, 2], [3, 4]];
+
+// Print arrays
+print(numbers);  // Output: [1, 2, 3, 4, 5]
+```
+
+**Features**:
+- Mixed type elements
+- Empty arrays supported
+- Nested arrays (one level deep)
+
+**Limitations**:
+- Index access not yet implemented (`arr[0]`)
+- Deep nesting (>1 level) displays as null
+
+#### Hash/Dictionary
+Hash tables (dictionaries) store key-value pairs:
+```yo
+// Create hashes
+let person = {"name": "Alice", "age": 30};
+let config = {"debug": true, "port": 8080};
+let empty_dict = {};
+
+// Print hashes
+print(person);  // Output: {name: Alice, age: 30}
+```
+
+**Features**:
+- String keys (must be quoted)
+- Any value types
+- Empty hashes supported
+
+**Limitations**:
+- Key access not yet implemented (`hash["key"]`)
+- Keys must be string literals (not variables)
+
+### 1.7 Functions
+- Built-in functions: `print(...)`, `input(...)`
 - Function calls: `functionName(arguments)`
 
-### 1.7 Statements
+### 1.8 Statements
 - Expression statements: `expression;`
 - Block statements: `{ statement1; statement2; ... }`
 
@@ -149,7 +198,72 @@ Yolang compiles to bytecode that is executed by a virtual machine. Here are the 
 
 ## 4. Built-in Functions
 
-- `print(...)`: Print arguments to standard output
+### 4.1 Input/Output Functions
+
+#### `print(...)`
+Prints arguments to standard output, separated by spaces.
+
+**Syntax**: `print(arg1, arg2, ...)`
+
+**Parameters**: Any number of arguments (Integer, String, Boolean, etc.)
+
+**Return**: null
+
+**Examples**:
+```yo
+print("Hello, World!");           // Output: Hello, World!
+print("The answer is:", 42);      // Output: The answer is: 42
+let x = 10;
+print("x =", x);                  // Output: x = 10
+```
+
+#### `input([prompt])`
+Reads a line of text from standard input.
+
+**Syntax**: `input()` or `input(prompt)`
+
+**Parameters**: 
+- `prompt` (optional): String to display before reading input
+
+**Return**: String containing the input line (without trailing newline)
+
+**Examples**:
+```yo
+// With prompt
+let name = input("What is your name? ");
+print("Hello,", name);
+
+// Without prompt
+let age = input();
+print("Age:", age);
+
+// Interactive program
+let x = input("Enter first number: ");
+let y = input("Enter second number: ");
+print("You entered:", x, "and", y);
+```
+
+### 4.2 Array Functions
+
+#### `len(value)`
+Returns the length of a string or array.
+
+**Syntax**: `len(value)`
+
+**Parameters**: String or Array
+
+**Return**: Integer (length)
+
+**Examples**:
+```yo
+let s = "hello";
+print(len(s));  // Output: 5
+```
+
+#### `first(array)`, `rest(array)`, `push(array, value)`
+Array manipulation functions (partial implementation).
+
+**Note**: These functions are partially implemented and may not work as expected in all cases.
 
 ## 5. Execution Model
 
